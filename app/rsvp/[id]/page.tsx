@@ -430,7 +430,7 @@ function RSVPContent() {
         {showIntro && template === 'story' && (
           <StoryIntro
             key={introKey}
-            m={m}
+            m={{ ...m, invitation_text: localizedInvitationText(m.invitation_text, m.content_en, lang) }}
             flags={flags}
             infos={localizeInfos(sanitizeInfos(m.practical_info), m.content_en, lang)}
             guestName={shownGuestName || undefined}
