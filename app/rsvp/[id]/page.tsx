@@ -83,6 +83,8 @@ function RSVPContent() {
   const [savedStatus, setSavedStatus] = useState<string | null>(null);
   // Lien personnel dont la fiche a été supprimée par les mariés : l'invitation n'est plus active
   const [guestRemoved, setGuestRemoved] = useState(false);
+  // Mariage introuvable (espace supprimé après le mode souvenir) : on ne montre pas le faire-part de secours
+  const [spaceGone, setSpaceGone] = useState(false);
   // Message d'erreur affiché dans la carte de réponse (remplace l'alerte du navigateur)
   const [answerError, setAnswerError] = useState<string | null>(null);
 
@@ -121,6 +123,7 @@ function RSVPContent() {
           p_guest_id: guestId,
         });
         if (error) throw error;
+        if (!data?.marriage && !isPreview) setSpaceGone(true);
         if (data?.marriage) {
           setMarriage(data.marriage);
           if (isLang(data.marriage.invitation_lang)) setPreferred(data.marriage.invitation_lang);
@@ -356,6 +359,32 @@ function RSVPContent() {
       </div>
     </div>
   );
+
+  // Espace des mariés supprimé : écran de fin aux couleurs de WeddingStudio, avec l'invitation à créer son propre faire-part
+  if (spaceGone) {
+    return (
+      <div className="min-h-screen bg-ivory flex flex-col items-center px-6 py-16">
+        <LangSwitch className="fixed left-4 top-4 z-50" />
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md"
+        >
+          <div className="bg-white rounded-[1.75rem] border border-slate-200/70 p-8 sm:p-10 text-center shadow-sm">
+            <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full bg-[#f6e9ed] text-[#9e3a55]">
+              <Heart className="h-6 w-6" />
+            </div>
+            <h1 className="font-display text-2xl text-ink">{t('Cette invitation n’est plus disponible')}</h1>
+            <p className="mt-4 text-sm leading-relaxed text-slate-600">
+              {t('Le mariage a eu lieu et l’espace des mariés a été fermé. Merci d’avoir partagé ce moment avec eux.')}
+            </p>
+          </div>
+          <AfterWeddingPromo couple="" referralCode={null} />
+        </motion.div>
+      </div>
+    );
+  }
 
   // Invité retiré par les mariés : ni faire-part ni formulaire, un message sobre aux couleurs du mariage
   if (guestRemoved) {
