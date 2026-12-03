@@ -141,8 +141,8 @@ export function bestMatch<T>(guestName: string, items: T[], nameOf: (item: T) =>
   return best;
 }
 
-export const formatWeddingDay = (iso: string | null) =>
-  iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+export const formatWeddingDay = (iso: string | null, lang: 'fr' | 'en' = 'fr') =>
+  iso ? new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
 
 export const thanksFilename = (guestName: string, ext: 'png' | 'jpg' | 'pdf') =>
   `merci-${guestName.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase() || 'invite'}.${ext}`;

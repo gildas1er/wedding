@@ -7,6 +7,7 @@ import React from 'react';
 import { Cross, GlassWater, Handshake, Landmark, MapPin } from 'lucide-react';
 import { nameFontStyle } from '../../lib/name-fonts';
 import { BOGOLAN_PATTERN, BOGOLAN_RULE, KITA_PATTERN, familiesPhrase, invitationHeading, isAfricanTemplate, waxPattern, type AfricanTemplate } from '../../lib/african-invitation';
+import { useI18n } from '../../lib/i18n/react';
 import { dateSummary, daysUntil, hourLabel, programByDay, programEvents, type ProgramKind } from '../../lib/invitation-program';
 
 type Flags = { dot: boolean; civil: boolean; religious: boolean; reception: boolean };
@@ -42,6 +43,7 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
   guestName?: string;
   invitationText?: string | null;
 }) {
+  const { t, lang } = useI18n();
   const decor: Decor = isAfricanTemplate(template) ? template : 'classic';
   const african = decor !== 'classic';
   const tone = african ? TONES[decor] : null;
@@ -50,11 +52,11 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
   const hl = decor === 'pagne' ? primary : tone?.accent || primary;
 
   const events = programEvents(m, flags);
-  const groups = programByDay(events);
-  const summary = dateSummary(m, events);
+  const groups = programByDay(events, lang);
+  const summary = dateSummary(m, events, lang);
   const days = daysUntil(summary.first);
-  const families = familiesPhrase(m.family_1, m.family_2);
-  const heading = invitationHeading(flags);
+  const families = familiesPhrase(m.family_1, m.family_2, lang);
+  const heading = invitationHeading(flags, lang);
   const p1 = m.partner_1_name?.trim() || '';
   const p2 = m.partner_2_name?.trim() || '';
   const len = p1.length + p2.length;
@@ -73,17 +75,17 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
         >
           <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1rem] border opacity-30" style={{ borderColor: decor === 'village' ? '#f6e7cf' : hl }} />
           <p className="eyebrow mb-1.5" style={decor === 'village' ? { color: '#f3c98f' } : african ? { color: hl } : undefined}>
-            {summary.several ? 'Enregistrez les dates' : 'Enregistrez la date'}
+            {summary.several ? t('Enregistrez les dates') : t('Enregistrez la date')}
           </p>
           <h3 className="font-display text-[1.4rem] leading-tight text-balance">{summary.label}</h3>
           {(days !== null || events.length > 1) && (
             <div className="mt-3 flex flex-wrap justify-center gap-1.5 text-[11px] font-bold">
               {days !== null && (
                 <span className="rounded-lg px-2.5 py-1" style={chip(decor)}>
-                  {days === 0 ? 'C’est aujourd’hui !' : <><b className="mr-1 font-display text-sm tabular-nums">{days}</b>{days === 1 ? 'jour' : 'jours'}</>}
+                  {days === 0 ? t('C’est aujourd’hui !') : <><b className="mr-1 font-display text-sm tabular-nums">{days}</b>{days === 1 ? t('jour') : t('jours')}</>}
                 </span>
               )}
-              {events.length > 1 && <span className="rounded-lg px-2.5 py-1" style={chip(decor)}><b className="mr-1 font-display text-sm">{events.length}</b>cérémonies</span>}
+              {events.length > 1 && <span className="rounded-lg px-2.5 py-1" style={chip(decor)}><b className="mr-1 font-display text-sm">{events.length}</b>{t('cérémonies')}</span>}
             </div>
           )}
         </div>
@@ -93,7 +95,9 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
       <div className={`ws-rise text-center ${african ? '' : 'mb-8'}`} style={{ animationDelay: '.25s' }}>
         {african && families ? (
           <p className="mx-auto mb-3 max-w-[22rem] text-[12px] uppercase leading-relaxed tracking-[0.14em] text-slate-500">
-            {families.lead} <span className="font-semibold" style={{ color: nameColor }}>{families.names}</span> {families.names.includes('&') ? 'vous invitent' : 'vous invite'} {heading.to} {heading.title.toLowerCase()} de
+            {lang === 'en'
+              ? <>{families.lead} <span className="font-semibold" style={{ color: nameColor }}>{families.names}</span> {families.names.includes('&') ? 'invite you' : 'invites you'} {heading.to} {heading.title.toLowerCase()} of</>
+              : <>{families.lead} <span className="font-semibold" style={{ color: nameColor }}>{families.names}</span> {families.names.includes('&') ? 'vous invitent' : 'vous invite'} {heading.to} {heading.title.toLowerCase()} de</>}
           </p>
         ) : (
           <>
@@ -110,7 +114,7 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
             {p1}{p1 && p2 && <span className="ws-glow mx-2 inline-block font-light" style={{ color: ampColor, fontSize: '0.75em' }}>&amp;</span>}{p2}
           </span>
         </h1>
-        {guestName && <p className="mt-4 font-display text-lg italic text-slate-600">{guestName}, cette invitation est pour vous.</p>}
+        {guestName && <p className="mt-4 font-display text-lg italic text-slate-600">{t('{name}, cette invitation est pour vous.', { name: guestName })}</p>}
         <Divider decor={decor} primary={primary} accent={accent} />
       </div>
 
@@ -123,21 +127,22 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
               <div className={decor === 'village' ? 'grid gap-3 border-l-2 pl-3' : 'grid gap-3'} style={decor === 'village' ? { borderColor: '#b8662f' } : undefined}>
                 {g.events.map((e) => {
                   const Icon = ICONS[e.kind];
-                  const hour = hourLabel(e.hour);
+                  const hour = hourLabel(e.hour, lang);
+                  const title = t(e.title);
                   return (
                     <div key={e.kind} className={`flex items-center gap-3 ${african ? '' : 'rounded-2xl border border-slate-100 bg-white p-3.5 shadow-sm'}`}>
                       <span className="grid w-[3.75rem] shrink-0 place-items-end whitespace-nowrap text-right font-display text-[15px] font-bold tabular-nums leading-tight" style={{ color: hl }}>
-                        {hour ?? <Icon size={18} strokeWidth={1.7} aria-label="Horaire à venir" />}
+                        {hour ?? <Icon size={18} strokeWidth={1.7} aria-label={t('Horaire à venir')} />}
                       </span>
                       <div className="min-w-0 flex-1">
-                        <p className="font-display text-[16px] leading-tight text-ink first-letter:uppercase">{e.title.replace(/^(La|Le) /, '')}</p>
+                        <p className="font-display text-[16px] leading-tight text-ink first-letter:uppercase">{title.replace(/^(La|Le|The) /, '')}</p>
                         {e.location && <p className="mt-0.5 line-clamp-2 break-words text-xs text-slate-500">{e.location}</p>}
                       </div>
                       {e.maps && (
-                        <a href={e.maps} target="_blank" rel="noopener noreferrer" aria-label={`Itinéraire : ${e.title}`}
+                        <a href={e.maps} target="_blank" rel="noopener noreferrer" aria-label={t('Itinéraire : {title}', { title })}
                           className="inline-flex min-h-[40px] shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-extrabold transition-transform active:scale-95"
                           style={african ? { background: decor === 'pagne' ? primary : TONES[decor].btn, color: TONES[decor].btnInk } : { background: '#f1f5f9', color: '#1f2937' }}>
-                          <MapPin size={13} /> Y aller
+                          <MapPin size={13} /> {t('Y aller')}
                         </a>
                       )}
                     </div>

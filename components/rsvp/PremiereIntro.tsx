@@ -15,6 +15,7 @@ import { daysUntil } from '../../lib/planning';
 import { coupleInitials } from '../../lib/invitation-templates';
 import { INFO_PRESETS, type PracticalInfo } from '../../lib/practical-info';
 import { NAME_FONTS, nameFontStyle } from '../../lib/name-fonts';
+import { useI18n } from '../../lib/i18n/react';
 
 type Text = string | null | undefined;
 type PremiereMarriage = {
@@ -52,6 +53,7 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
   onAnswer: (answer: PremiereAnswer) => Promise<boolean>;
   onDone: () => void; // « Voir la version classique »
 }) {
+  const { t, lang, locale } = useI18n();
   const reduce = useReducedMotion();
   const [phase, setPhase] = useState<'intro' | 'profiles' | 'home'>('intro');
   const [sheet, setSheet] = useState<null | 'answer' | 'program' | 'personal' | { episode: number }>(null);
@@ -71,17 +73,17 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
   const guest = guestName?.trim() || '';
   const guestInitials = guest ? guest.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('') : '♥';
 
-  const when = (date?: Text, hour?: Text) => [date && formatDateFr(date, { withYear: false }), formatHourFr(hour)].filter(Boolean).join(' · ');
+  const when = (date?: Text, hour?: Text) => [date && formatDateFr(date, { withYear: false, lang }), formatHourFr(hour, lang)].filter(Boolean).join(' · ');
   const shortWhen = (date?: Text, hour?: Text) => {
     const iso = toISODate(date);
-    const day = iso ? new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' }) : '';
-    return [day && day.charAt(0).toUpperCase() + day.slice(1), formatHourFr(hour)].filter(Boolean).join(' · ');
+    const day = iso ? new Date(`${iso}T12:00:00`).toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' }) : '';
+    return [day && day.charAt(0).toUpperCase() + day.slice(1), formatHourFr(hour, lang)].filter(Boolean).join(' · ');
   };
   const episodes: Episode[] = [];
-  if (flags.dot) episodes.push({ key: 'dot', title: 'La Dot', date: m.dot_date, short: shortWhen(m.dot_date, m.dot_hour), time: when(m.dot_date, m.dot_hour), loc: m.dot_location, maps: mapsUrl(m.dot_maps_url, m.dot_location) });
-  if (flags.civil) episodes.push({ key: 'civil', title: 'La Mairie', date: m.mairie_date, short: shortWhen(m.mairie_date, m.mairie_hour), time: when(m.mairie_date, m.mairie_hour), loc: m.mairie_location, maps: mapsUrl(m.mairie_maps_url, m.mairie_location) });
-  if (flags.religious) episodes.push({ key: 'church', title: 'La Cérémonie religieuse', date: m.religious_date, short: shortWhen(m.religious_date, m.religious_hour), time: when(m.religious_date, m.religious_hour), loc: m.religious_location, maps: mapsUrl(m.religious_maps_url, m.religious_location) });
-  if (flags.reception) episodes.push({ key: 'reception', title: 'La Réception', date: m.reception_date, short: shortWhen(m.reception_date, m.reception_hour), time: when(m.reception_date, m.reception_hour), loc: m.reception_location, maps: mapsUrl(m.reception_maps_url, m.reception_location) });
+  if (flags.dot) episodes.push({ key: 'dot', title: t('La Dot'), date: m.dot_date, short: shortWhen(m.dot_date, m.dot_hour), time: when(m.dot_date, m.dot_hour), loc: m.dot_location, maps: mapsUrl(m.dot_maps_url, m.dot_location) });
+  if (flags.civil) episodes.push({ key: 'civil', title: t('La Mairie'), date: m.mairie_date, short: shortWhen(m.mairie_date, m.mairie_hour), time: when(m.mairie_date, m.mairie_hour), loc: m.mairie_location, maps: mapsUrl(m.mairie_maps_url, m.mairie_location) });
+  if (flags.religious) episodes.push({ key: 'church', title: t('La Cérémonie religieuse'), date: m.religious_date, short: shortWhen(m.religious_date, m.religious_hour), time: when(m.religious_date, m.religious_hour), loc: m.religious_location, maps: mapsUrl(m.religious_maps_url, m.religious_location) });
+  if (flags.reception) episodes.push({ key: 'reception', title: t('La Réception'), date: m.reception_date, short: shortWhen(m.reception_date, m.reception_hour), time: when(m.reception_date, m.reception_hour), loc: m.reception_location, maps: mapsUrl(m.reception_maps_url, m.reception_location) });
 
   // Pas de défilement de la page derrière
   useEffect(() => {
@@ -119,8 +121,10 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
   };
 
   const tagline = closed
-    ? 'Le plus beau jour de leur vie a eu lieu : merci d’en avoir fait partie'
-    : wedding ? `Rien ne les séparera : en avant-première le ${formatDateFr(wedding, { withYear: false }).replace(/^\S+ /, '')}` : 'Rien ne les séparera : bientôt en avant-première';
+    ? t('Le plus beau jour de leur vie a eu lieu : merci d’en avoir fait partie')
+    : wedding
+      ? t('Rien ne les séparera : en avant-première le {date}', { date: formatDateFr(wedding, { withYear: false, lang }).replace(/^\S+ /, '') })
+      : t('Rien ne les séparera : bientôt en avant-première');
 
   return (
     <div className="fixed inset-0 z-[60] bg-black font-sans text-white" onPointerDown={touch}>
@@ -128,7 +132,7 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
         <AnimatePresence>
           {/* 1. Générique */}
           {phase === 'intro' && (
-            <motion.button key="intro" type="button" aria-label="Passer le générique" onClick={() => setPhase('profiles')}
+            <motion.button key="intro" type="button" aria-label={t('Passer le générique')} onClick={() => setPhase('profiles')}
               className="absolute inset-0 grid place-items-center bg-black" exit={{ opacity: 0 }} transition={{ duration: 0.4 }}>
               <motion.span
                 className="flex items-center font-display text-[5.5rem] font-medium leading-none tracking-tight"
@@ -140,7 +144,7 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
                 {mono[0]}
                 {mono[1] && <><span className="mx-1 text-[3.4rem] font-normal" style={{ color: ACCENT, fontFamily: SCRIPT }}>&amp;</span>{mono[1]}</>}
               </motion.span>
-              <span className="absolute inset-x-0 bottom-7 text-center text-[11px] uppercase tracking-[0.2em] text-white/40">Touchez pour passer</span>
+              <span className="absolute inset-x-0 bottom-7 text-center text-[11px] uppercase tracking-[0.2em] text-white/40">{t('Touchez pour passer')}</span>
             </motion.button>
           )}
 
@@ -152,7 +156,7 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
               </div>
               <div className="relative z-10 px-4 pb-12 text-center">
                 <p className="text-[11px] font-extrabold uppercase tracking-[0.22em]" style={{ color: `color-mix(in srgb, ${PRIMARY} 70%, #fff)`, textShadow: '0 1px 8px rgba(0,0,0,.6)' }}>
-                  Un événement {mono.join(' & ')}
+                  {t('Un événement {initials}', { initials: mono.join(' & ') })}
                 </p>
                 <h1 className="mt-1 break-words font-sans text-[2.6rem] font-extrabold uppercase leading-[0.95] tracking-[-0.03em] text-[#f6efe2]" style={{ textShadow: '0 6px 30px rgba(0,0,0,.65)' }}>
                   {p1}{p1 && p2 && <span className="mx-2 align-[-0.08em] text-[3.1rem] font-normal normal-case tracking-normal" style={{ color: ACCENT, fontFamily: SCRIPT }}>&amp;</span>}{p2}
@@ -161,16 +165,16 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
               </div>
               <div className="relative z-10 bg-[#24252b] px-5 pb-[max(env(safe-area-inset-bottom),26px)] pt-1">
                 <div className="absolute inset-x-[-25%] top-[-26px] -z-10 h-[60px] rounded-[50%] bg-[#24252b]" aria-hidden />
-                <h2 className="relative -top-3.5 mb-0 text-center font-sans text-[15px] font-medium text-white/70">Choisissez votre profil</h2>
+                <h2 className="relative -top-3.5 mb-0 text-center font-sans text-[15px] font-medium text-white/70">{t('Choisissez votre profil')}</h2>
                 <div className="grid grid-cols-3 justify-items-center gap-x-3 gap-y-4">
-                  <Profile label={guest || 'Vous'} onClick={() => enter()}>
+                  <Profile label={guest || t('Vous')} onClick={() => enter()}>
                     <span className="grid h-full w-full place-items-center font-display text-3xl" style={{ background: `radial-gradient(circle at 30% 25%, color-mix(in srgb, ${PRIMARY} 70%, #fff), ${PRIMARY} 55%, color-mix(in srgb, ${PRIMARY} 60%, #000))` }}>{guestInitials}</span>
                   </Profile>
-                  <Profile label="Les mariés" onClick={() => enter()}>
+                  <Profile label={t('Les mariés')} onClick={() => enter()}>
                     <span className="block h-full w-full bg-cover" style={{ backgroundImage: `url("${cover}")`, backgroundPosition: coverPos }} />
                   </Profile>
                   {!closed && (
-                    <Profile label="Répondre" muted onClick={() => enter(true)}>
+                    <Profile label={t('Répondre')} muted onClick={() => enter(true)}>
                       <span className="grid h-full w-full place-items-center bg-[#3a3b42] text-white/85"><Check className="h-9 w-9" strokeWidth={1.6} /></span>
                     </Profile>
                   )}
@@ -194,29 +198,29 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
               <div className="absolute inset-0" style={{ background: 'linear-gradient(to top, #0b0b0c 4%, rgba(11,11,12,.55) 38%, rgba(11,11,12,.1) 65%, rgba(11,11,12,.6))' }} />
               <div className="absolute inset-x-0 bottom-0 px-4 pb-3 text-center">
                 <p className="inline-flex items-center gap-1.5 text-[10px] font-extrabold uppercase tracking-[0.24em] text-white/85">
-                  <span className="font-display text-base tracking-normal" style={{ color: PRIMARY, filter: 'brightness(1.3)' }}>{mono.join('&')}</span> Un événement
+                  <span className="font-display text-base tracking-normal" style={{ color: PRIMARY, filter: 'brightness(1.3)' }}>{mono.join('&')}</span> {t('Un événement')}
                 </p>
                 <h2 className="mt-1 break-words text-[3.1rem] leading-none" style={{ textShadow: '0 4px 30px rgba(0,0,0,.6)', ...(m.names_font && m.names_font !== 'classique' ? nameFontStyle(m.names_font) : { fontFamily: SCRIPT }) }}>
                   {[p1, p2].filter(Boolean).join(' & ')}
                 </h2>
-                <p className="text-[13px] text-white/85">Le mariage</p>
+                <p className="text-[13px] text-white/85">{t('Le mariage')}</p>
                 <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs text-white/75">
-                  <span className="font-bold text-[#46d369]">100 % de bonheur</span>
+                  <span className="font-bold text-[#46d369]">{t('100 % de bonheur')}</span>
                   <span>{year}</span>
-                  <span className="rounded-[3px] border border-white/40 px-1.5">Tous publics</span>
-                  {episodes.length > 0 && <span>{episodes.length} épisode{episodes.length > 1 ? 's' : ''}</span>}
+                  <span className="rounded-[3px] border border-white/40 px-1.5">{t('Tous publics')}</span>
+                  {episodes.length > 0 && <span>{episodes.length > 1 ? t('{n} épisodes', { n: episodes.length }) : t('1 épisode')}</span>}
                 </p>
                 <p className="mt-2 inline-flex items-center gap-1.5 text-[13px] font-bold">
                   <span className="rounded-[3px] px-1 py-0.5 text-center text-[9px] leading-none" style={{ background: PRIMARY }}>TOP<br />10</span>
-                  N°1 des mariages de {year}
+                  {t('N°1 des mariages de {year}', { year })}
                 </p>
                 {!closed && (
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <button type="button" onClick={() => setSheet(canRespond ? 'answer' : 'personal')} className="flex items-center justify-center gap-1.5 rounded-md bg-white py-2.5 text-[15px] font-bold text-[#0b0b0c]">
-                      {answered ? <><Check className="h-4 w-4" /> Modifier</> : <><Play className="h-4 w-4 fill-current" /> Répondre</>}
+                      {answered ? <><Check className="h-4 w-4" /> {t('Modifier')}</> : <><Play className="h-4 w-4 fill-current" /> {t('Répondre')}</>}
                     </button>
                     <button type="button" onClick={() => setSheet('program')} className="flex items-center justify-center gap-1.5 rounded-md bg-[rgba(109,109,110,.7)] py-2.5 text-[15px] font-bold">
-                      <Info className="h-4 w-4" /> Programme
+                      <Info className="h-4 w-4" /> {t('Programme')}
                     </button>
                   </div>
                 )}
@@ -225,13 +229,13 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
 
             <p className="mx-4 mt-4 text-sm leading-relaxed text-white/80">
               {closed
-                ? 'Merci d’avoir fait partie du plus beau jour de notre vie.'
-                : <>{guest ? <><strong className="text-white">{guest}</strong>, vous êtes invité</> : 'Vous êtes invité'} à l&apos;avant-première du plus beau jour de notre vie. Votre présence est attendue.</>}
+                ? t('Merci d’avoir fait partie du plus beau jour de notre vie.')
+                : <>{guest ? <><strong className="text-white">{guest}</strong>{t(', vous êtes invité')}</> : t('Vous êtes invité')} {t('à l’avant-première du plus beau jour de notre vie. Votre présence est attendue.')}</>}
             </p>
 
             {episodes.length > 0 && (
               <>
-                <h3 className="mx-4 mb-2 mt-6 font-sans text-base font-bold">Épisodes</h3>
+                <h3 className="mx-4 mb-2 mt-6 font-sans text-base font-bold">{t('Épisodes')}</h3>
                 <div className="flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                   {episodes.map((e, i) => (
                     <button key={e.key} type="button" onClick={() => setSheet({ episode: i })} className="w-[150px] shrink-0 snap-start text-left">
@@ -241,8 +245,8 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
                         <span className="absolute bottom-0.5 left-1.5 font-display text-[2rem] leading-none">{i + 1}</span>
                         <span className="absolute bottom-0 left-0 h-[3px]" style={{ width: `${100 - i * 25}%`, background: PRIMARY }} />
                       </span>
-                      <span className="mt-1.5 block text-[13px] font-bold">Ép. {i + 1} · {e.title}</span>
-                      <span className="block text-[11px] leading-snug text-white/60">{e.short || 'Horaire à venir'}{e.loc ? <><br />{e.loc}</> : null}</span>
+                      <span className="mt-1.5 block text-[13px] font-bold">{t('Ép.')} {i + 1} · {e.title}</span>
+                      <span className="block text-[11px] leading-snug text-white/60">{e.short || t('Horaire à venir')}{e.loc ? <><br />{e.loc}</> : null}</span>
                     </button>
                   ))}
                 </div>
@@ -251,14 +255,14 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
 
             {infos.length > 0 && (
               <>
-                <h3 className="mx-4 mb-2 mt-6 font-sans text-base font-bold">À ne pas manquer</h3>
+                <h3 className="mx-4 mb-2 mt-6 font-sans text-base font-bold">{t('À ne pas manquer')}</h3>
                 <div className="flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
                   {infos.map((info) => (
                     <div key={info.id} className="w-[170px] shrink-0 snap-start rounded-md p-2.5 text-xs leading-snug text-white/80" style={{ background: `linear-gradient(150deg, color-mix(in srgb, ${ACCENT} 35%, #1c1c1e), #1c1c1e)` }}>
-                      <p className="mb-1 text-[13px] font-bold text-white">{info.title || INFO_PRESETS[info.kind].title}</p>
+                      <p className="mb-1 text-[13px] font-bold text-white">{info.title || t(INFO_PRESETS[info.kind].title)}</p>
                       <p className="line-clamp-4 whitespace-pre-line">{info.text}</p>
                       {info.phone && <a href={`tel:${info.phone.replace(/\s/g, '')}`} className="mt-1 block font-semibold text-white underline">{info.name ? `${info.name} · ` : ''}{info.phone}</a>}
-                      {info.url && <a href={info.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-semibold text-white underline">Voir le lien</a>}
+                      {info.url && <a href={info.url} target="_blank" rel="noopener noreferrer" className="mt-1 block font-semibold text-white underline">{t('Voir le lien')}</a>}
                     </div>
                   ))}
                 </div>
@@ -270,16 +274,16 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
                 <span className="font-display text-[2.6rem] leading-none tabular-nums" style={{ color: ACCENT }}>{Math.abs(days)}</span>
                 <p className="text-[13px] text-white/75">
                   <strong className="block text-[15px] text-white">
-                    {days > 0 ? `Sortie dans ${days} jour${days > 1 ? 's' : ''}` : days === 0 ? 'C’est aujourd’hui !' : `Diffusé il y a ${-days} jour${days < -1 ? 's' : ''}`}
+                    {days > 0 ? (days > 1 ? t('Sortie dans {n} jours', { n: days }) : t('Sortie dans 1 jour')) : days === 0 ? t('C’est aujourd’hui !') : (days < -1 ? t('Diffusé il y a {n} jours', { n: -days }) : t('Diffusé il y a 1 jour'))}
                   </strong>
-                  {formatDateFr(wedding)}
+                  {formatDateFr(wedding, { lang })}
                 </p>
               </div>
             )}
 
             <div className="px-4 pb-8 pt-7 text-center">
-              <button type="button" onClick={onDone} className="text-xs font-semibold text-white/55 underline underline-offset-4 hover:text-white">Voir l&apos;invitation classique</button>
-              <p className="mt-3 text-[11px] text-white/30">Invitation créée avec WeddingStudio</p>
+              <button type="button" onClick={onDone} className="text-xs font-semibold text-white/55 underline underline-offset-4 hover:text-white">{t('Voir l’invitation classique')}</button>
+              <p className="mt-3 text-[11px] text-white/30">{t('Invitation créée avec WeddingStudio')}</p>
             </div>
           </motion.div>
         )}
@@ -292,38 +296,38 @@ export default function PremiereIntro({ m, flags, infos, guestName, canRespond, 
               <motion.div key="sheet" role="dialog" aria-modal="true"
                 className="absolute inset-x-0 bottom-0 z-40 max-h-[82%] overflow-y-auto rounded-t-2xl bg-[#181818] px-5 pb-[max(env(safe-area-inset-bottom),24px)] pt-4"
                 initial={{ y: '105%' }} animate={{ y: 0 }} exit={{ y: '105%' }} transition={{ duration: reduce ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}>
-                <button type="button" onClick={() => setSheet(null)} aria-label="Fermer" className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-[#2c2c2c]"><X className="h-4 w-4" /></button>
+                <button type="button" onClick={() => setSheet(null)} aria-label={t('Fermer')} className="absolute right-3 top-3 grid h-8 w-8 place-items-center rounded-full bg-[#2c2c2c]"><X className="h-4 w-4" /></button>
                 {typeof sheet === 'object' && (() => {
                   const e = episodes[sheet.episode];
                   return (
                     <>
-                      <Kicker>Épisode {sheet.episode + 1}</Kicker>
+                      <Kicker>{t('Épisode {n}', { n: sheet.episode + 1 })}</Kicker>
                       <h4 className="mr-10 font-display text-2xl">{e.title}</h4>
-                      <p className="mt-2 text-sm text-white/80"><strong className="text-white">{e.time || 'Horaire à venir'}</strong>{e.loc && <><br />{e.loc}</>}</p>
-                      {e.maps && <a href={e.maps} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-white px-3.5 py-2 text-sm font-bold text-[#0b0b0c]"><MapPin className="h-4 w-4" /> Itinéraire</a>}
+                      <p className="mt-2 text-sm text-white/80"><strong className="text-white">{e.time || t('Horaire à venir')}</strong>{e.loc && <><br />{e.loc}</>}</p>
+                      {e.maps && <a href={e.maps} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex items-center gap-1.5 rounded-md bg-white px-3.5 py-2 text-sm font-bold text-[#0b0b0c]"><MapPin className="h-4 w-4" /> {t('Itinéraire')}</a>}
                     </>
                   );
                 })()}
                 {sheet === 'program' && (
                   <>
-                    <Kicker>Programme</Kicker>
-                    <h4 className="mr-10 font-display text-2xl">{episodes.length ? `${episodes.length} épisode${episodes.length > 1 ? 's' : ''}` : 'Programme à venir'}</h4>
+                    <Kicker>{t('Programme')}</Kicker>
+                    <h4 className="mr-10 font-display text-2xl">{episodes.length ? (episodes.length > 1 ? t('{n} épisodes', { n: episodes.length }) : t('1 épisode')) : t('Programme à venir')}</h4>
                     {episodes.map((e, i) => (
-                      <p key={e.key} className="mt-3 text-sm text-white/80"><strong className="text-white">Ép. {i + 1} · {e.title}</strong><br />{[e.time || 'Horaire à venir', e.loc].filter(Boolean).join(' · ')}</p>
+                      <p key={e.key} className="mt-3 text-sm text-white/80"><strong className="text-white">{t('Ép.')} {i + 1} · {e.title}</strong><br />{[e.time || t('Horaire à venir'), e.loc].filter(Boolean).join(' · ')}</p>
                     ))}
                   </>
                 )}
                 {sheet === 'personal' && (
                   <>
-                    <Kicker>Votre réponse</Kicker>
-                    <h4 className="mr-10 font-display text-2xl">Répondez depuis votre invitation personnelle</h4>
-                    <p className="mt-2 text-sm text-white/75">Utilisez le lien reçu sur WhatsApp : il vous est réservé et permet de nous dire si vous serez là.</p>
+                    <Kicker>{t('Votre réponse')}</Kicker>
+                    <h4 className="mr-10 font-display text-2xl">{t('Répondez depuis votre invitation personnelle')}</h4>
+                    <p className="mt-2 text-sm text-white/75">{t('Utilisez le lien reçu sur WhatsApp : il vous est réservé et permet de nous dire si vous serez là.')}</p>
                   </>
                 )}
                 {sheet === 'answer' && (
                   <AnswerForm guest={guest} episodes={episodes} onSubmit={async (a) => {
                     const ok = await onAnswer(a);
-                    if (ok) { setSheet(null); setToast(a.status === 'confirmé' ? 'Ajouté à votre liste. À très vite !' : 'Réponse envoyée. Merci de nous avoir prévenus.'); }
+                    if (ok) { setSheet(null); setToast(a.status === 'confirmé' ? t('Ajouté à votre liste. À très vite !') : t('Réponse envoyée. Merci de nous avoir prévenus.')); }
                     return ok;
                   }} />
                 )}
@@ -360,6 +364,7 @@ function Kicker({ children }: { children: React.ReactNode }) {
 }
 
 function AnswerForm({ guest, episodes, onSubmit }: { guest: string; episodes: Episode[]; onSubmit: (a: PremiereAnswer) => Promise<boolean> }) {
+  const { t } = useI18n();
   const [status, setStatus] = useState<PremiereAnswer['status'] | null>(null);
   const [attending, setAttending] = useState({ dot: true, civil: true, church: true, reception: true });
   const [notes, setNotes] = useState('');
@@ -377,17 +382,17 @@ function AnswerForm({ guest, episodes, onSubmit }: { guest: string; episodes: Ep
 
   return (
     <>
-      <Kicker>Votre réponse</Kicker>
-      <h4 className="mr-10 font-display text-2xl leading-tight">{guest ? `${guest}, serez-vous des nôtres ?` : 'Serez-vous des nôtres ?'}</h4>
+      <Kicker>{t('Votre réponse')}</Kicker>
+      <h4 className="mr-10 font-display text-2xl leading-tight">{guest ? t('{name}, serez-vous des nôtres ?', { name: guest }) : t('Serez-vous des nôtres ?')}</h4>
       <div className="mt-4 grid grid-cols-2 gap-2">
         {([['confirmé', 'Oui, j’y serai'], ['décliné', 'Je ne pourrai pas']] as const).map(([v, label]) => (
           <button key={v} type="button" aria-pressed={status === v} onClick={() => setStatus(v)}
-            className={`rounded-md px-2 py-3 text-[15px] font-bold transition-colors ${status === v ? 'bg-white text-[#0b0b0c]' : 'bg-[#2c2c2c] text-white'}`}>{label}</button>
+            className={`rounded-md px-2 py-3 text-[15px] font-bold transition-colors ${status === v ? 'bg-white text-[#0b0b0c]' : 'bg-[#2c2c2c] text-white'}`}>{t(label)}</button>
         ))}
       </div>
       {status === 'confirmé' && episodes.length > 1 && (
         <fieldset className="mt-4">
-          <legend className="text-sm text-white/75">Les épisodes où vous serez là</legend>
+          <legend className="text-sm text-white/75">{t('Les épisodes où vous serez là')}</legend>
           <div className="mt-2 flex flex-wrap gap-2">
             {episodes.map((e) => (
               <button key={e.key} type="button" aria-pressed={attending[e.key]} onClick={() => setAttending((a) => ({ ...a, [e.key]: !a[e.key] }))}
@@ -400,15 +405,15 @@ function AnswerForm({ guest, episodes, onSubmit }: { guest: string; episodes: Ep
       )}
       {status && (
         <label className="mt-4 block">
-          <span className="text-sm text-white/75">Un mot pour nous (facultatif)</span>
+          <span className="text-sm text-white/75">{t('Un mot pour nous (facultatif)')}</span>
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} maxLength={500} rows={2}
             className="mt-1.5 w-full resize-none rounded-md border border-white/15 bg-[#2c2c2c] px-3 py-2 text-sm text-white outline-none focus:border-white/50" />
         </label>
       )}
-      {error && <p role="alert" className="mt-3 text-sm text-[#ff8a8a]">La réponse n&apos;a pas pu être envoyée. Vérifiez votre connexion puis réessayez.</p>}
+      {error && <p role="alert" className="mt-3 text-sm text-[#ff8a8a]">{t('La réponse n’a pas pu être envoyée. Vérifiez votre connexion puis réessayez.')}</p>}
       <button type="button" onClick={submit} disabled={!status || sending || (status === 'confirmé' && episodes.length > 1 && chosen === 0)}
         className="mt-4 w-full rounded-md py-3.5 text-[15px] font-extrabold text-white transition-opacity disabled:opacity-40" style={{ background: PRIMARY }}>
-        {sending ? 'Envoi…' : 'Envoyer ma réponse'}
+        {sending ? t('Envoi…') : t('Envoyer ma réponse')}
       </button>
     </>
   );

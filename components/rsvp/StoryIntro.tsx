@@ -8,9 +8,10 @@ import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Landmark, Cross, GlassWater, MapPin, X, Pause, Handshake, type LucideIcon } from 'lucide-react';
 import { formatDateFr, formatHourFr } from '../../lib/event-datetime';
 import { mapsUrl } from '../../lib/ceremonies';
-import { daysUntil, formatWeddingDate } from '../../lib/planning';
+import { daysUntil } from '../../lib/planning';
 import type { PracticalInfo } from '../../lib/practical-info';
 import { nameFontStyle } from '../../lib/name-fonts';
+import { useI18n } from '../../lib/i18n/react';
 
 type Text = string | null | undefined;
 type StoryMarriage = {
@@ -37,6 +38,7 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
 }) {
   const reduce = useReducedMotion();
   const [index, setIndex] = useState(0);
+
   const [held, setHeld] = useState(false);
   const [hidden, setHidden] = useState(false);
   const interacted = useRef(false);
@@ -46,13 +48,14 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
   const couple = [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ');
   const wedding = typeof m.wedding_date === 'string' ? m.wedding_date : m.wedding_date instanceof Date ? m.wedding_date.toISOString().slice(0, 10) : null;
   const days = daysUntil(wedding);
+  const { t, lang } = useI18n();
 
   const program: { icon: LucideIcon; title: string; time: string; loc?: Text; maps: string | null }[] = [];
-  const when = (date?: Text, hour?: Text) => [date && formatDateFr(date, { withYear: false }), formatHourFr(hour)].filter(Boolean).join(' · ');
-  if (flags.dot) program.push({ icon: Handshake, title: 'Cérémonie de dot', time: when(m.dot_date, m.dot_hour), loc: m.dot_location, maps: mapsUrl(m.dot_maps_url, m.dot_location) });
-  if (flags.civil) program.push({ icon: Landmark, title: 'Cérémonie civile', time: when(m.mairie_date, m.mairie_hour), loc: m.mairie_location, maps: mapsUrl(m.mairie_maps_url, m.mairie_location) });
-  if (flags.religious) program.push({ icon: Cross, title: 'Cérémonie religieuse', time: when(m.religious_date, m.religious_hour), loc: m.religious_location, maps: mapsUrl(m.religious_maps_url, m.religious_location) });
-  if (flags.reception) program.push({ icon: GlassWater, title: 'Réception & dîner', time: when(m.reception_date, m.reception_hour), loc: m.reception_location, maps: mapsUrl(m.reception_maps_url, m.reception_location) });
+  const when = (date?: Text, hour?: Text) => [date && formatDateFr(date, { withYear: false, lang }), formatHourFr(hour, lang)].filter(Boolean).join(' · ');
+  if (flags.dot) program.push({ icon: Handshake, title: t('Cérémonie de dot'), time: when(m.dot_date, m.dot_hour), loc: m.dot_location, maps: mapsUrl(m.dot_maps_url, m.dot_location) });
+  if (flags.civil) program.push({ icon: Landmark, title: t('Cérémonie civile'), time: when(m.mairie_date, m.mairie_hour), loc: m.mairie_location, maps: mapsUrl(m.mairie_maps_url, m.mairie_location) });
+  if (flags.religious) program.push({ icon: Cross, title: t('Cérémonie religieuse'), time: when(m.religious_date, m.religious_hour), loc: m.religious_location, maps: mapsUrl(m.religious_maps_url, m.religious_location) });
+  if (flags.reception) program.push({ icon: GlassWater, title: t('Réception & dîner'), time: when(m.reception_date, m.reception_hour), loc: m.reception_location, maps: mapsUrl(m.reception_maps_url, m.reception_location) });
 
   // Quatre cérémonies : affichage resserré sur les petits écrans
   const dense = program.length > 3;
@@ -118,7 +121,7 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
   return (
     <motion.div
       role="dialog"
-      aria-label={`Invitation de ${couple}`}
+      aria-label={t('Invitation de {couple}', { couple })}
       className="fixed inset-0 z-[60] flex justify-center bg-[#0d0a0c]"
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
@@ -152,13 +155,13 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
                   />
                   <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-black/5 to-black/85" />
                   <div className="absolute inset-x-0 bottom-0 px-7 pb-[max(3.5rem,env(safe-area-inset-bottom))]">
-                    <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">{m.invitation_text || 'Vous êtes invités'}</motion.p>
+                    <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">{m.invitation_text || t('Vous êtes invités')}</motion.p>
                     <motion.h1 {...rise(1)} className="mt-3 font-display text-[clamp(2.6rem,13vw,3.6rem)] font-normal leading-[1.02]">
                       <span className="block" style={nameFontStyle(m.names_font)}>
                         {m.partner_1_name} <span className="italic text-amber-300">&amp;</span><br />{m.partner_2_name}
                       </span>
                     </motion.h1>
-                    {guestName && <motion.p {...rise(2)} className="mt-4 text-base text-white/85">{guestName}, cette invitation est pour vous.</motion.p>}
+                    {guestName && <motion.p {...rise(2)} className="mt-4 text-base text-white/85">{t('{name}, cette invitation est pour vous.', { name: guestName })}</motion.p>}
                   </div>
                 </div>
               )}
@@ -169,10 +172,10 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
                   <motion.p {...rise(1)} className="mt-4 font-display text-[clamp(3.6rem,19vw,5.4rem)] leading-none tabular-nums">
                     {wedding.slice(8, 10)}.{wedding.slice(5, 7)}.{wedding.slice(2, 4)}
                   </motion.p>
-                  <motion.p {...rise(2)} className="mt-4 text-lg text-white/90">{formatWeddingDate(wedding)}</motion.p>
+                  <motion.p {...rise(2)} className="mt-4 text-lg text-white/90">{formatDateFr(wedding, { lang })}</motion.p>
                   {days !== null && days >= 0 && (
                     <motion.p {...rise(3)} className="mt-8 rounded-full bg-white/12 px-5 py-2 text-sm font-semibold ring-1 ring-white/25">
-                      {days === 0 ? "C'est aujourd'hui !" : days === 1 ? 'Plus qu’un jour' : `Plus que ${days} jours`}
+                      {days === 0 ? t('C’est aujourd’hui !') : days === 1 ? t('Plus qu’un jour') : t('Plus que {n} jours', { n: days })}
                     </motion.p>
                   )}
                 </div>
@@ -180,19 +183,19 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
 
               {slide.id === 'program' && (
                 <div className="absolute inset-0 flex flex-col justify-center px-5 pb-8 pt-24 [@media(max-height:700px)]:pt-[5.5rem]" style={{ background: 'linear-gradient(170deg, var(--color-rose-900), #120c10 75%)' }}>
-                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">Le programme</motion.p>
+                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">{t('Le programme')}</motion.p>
                   <ol className={`mt-4 space-y-3 [@media(max-height:700px)]:mt-3 [@media(max-height:700px)]:space-y-2 ${dense ? '[@media(max-height:700px)]:space-y-1.5' : ''}`}>
                     {program.map((p, i) => (
                       <motion.li key={p.title} {...rise(i + 1)} className={`flex items-start gap-3.5 rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/10 [@media(max-height:700px)]:p-3 ${dense ? '[@media(max-height:700px)]:gap-2.5 [@media(max-height:700px)]:py-2' : ''}`}>
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-amber-400/15 text-amber-200 [@media(max-height:700px)]:h-8 [@media(max-height:700px)]:w-8"><p.icon className="h-[18px] w-[18px]" /></span>
                         <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-semibold text-amber-200">{p.time || 'Horaire à venir'}</span>
+                          <span className="block text-sm font-semibold text-amber-200">{p.time || t('Horaire à venir')}</span>
                           <span className={`block font-display text-xl leading-snug [@media(max-height:700px)]:text-lg ${dense ? '[@media(max-height:700px)]:text-base' : ''}`}>{p.title}</span>
                           {p.loc && <span className={`mt-0.5 block text-sm text-white/70 ${dense ? '[@media(max-height:700px)]:line-clamp-1' : 'line-clamp-2'}`}>{p.loc}</span>}
                         </span>
                         {p.maps && (
-                          <a href={p.maps} target="_blank" rel="noopener noreferrer" {...stop} aria-label={`Itinéraire : ${p.title}`} className="flex min-h-[44px] w-12 shrink-0 flex-col items-center justify-center gap-0.5 self-center rounded-xl bg-white/10 text-[10px] font-semibold uppercase tracking-wide text-white hover:bg-white/20">
-                            <MapPin className="h-4 w-4" /> Plan
+                          <a href={p.maps} target="_blank" rel="noopener noreferrer" {...stop} aria-label={t('Itinéraire : {title}', { title: p.title })} className="flex min-h-[44px] w-12 shrink-0 flex-col items-center justify-center gap-0.5 self-center rounded-xl bg-white/10 text-[10px] font-semibold uppercase tracking-wide text-white hover:bg-white/20">
+                            <MapPin className="h-4 w-4" /> {t('Plan')}
                           </a>
                         )}
                       </motion.li>
@@ -203,7 +206,7 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
 
               {slide.id === 'infos' && (
                 <div className="absolute inset-0 flex flex-col justify-center px-5 pb-8 pt-24 [@media(max-height:700px)]:pt-[5.5rem]" style={{ background: 'linear-gradient(190deg, #17110f, var(--color-amber-900) 140%)' }}>
-                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">Bon à savoir</motion.p>
+                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">{t('Bon à savoir')}</motion.p>
                   <ul className="mt-4 space-y-3 [@media(max-height:700px)]:space-y-2">
                     {infos.slice(0, 4).map((info, i) => (
                       <motion.li key={info.id} {...rise(i + 1)} className="rounded-2xl bg-white/[0.07] p-4 ring-1 ring-white/10 [@media(max-height:700px)]:p-3">
@@ -215,26 +218,26 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
                       </motion.li>
                     ))}
                   </ul>
-                  {infos.length > 4 && <p className="mt-4 text-sm text-white/60">Et d&apos;autres informations dans l&apos;invitation.</p>}
+                  {infos.length > 4 && <p className="mt-4 text-sm text-white/60">{t('Et d’autres informations dans l’invitation.')}</p>}
                 </div>
               )}
 
               {slide.id === 'answer' && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center" style={{ background: 'radial-gradient(100% 60% at 50% 100%, var(--color-rose-600), #150d12 72%)' }}>
                   <motion.h2 {...rise(0)} className="font-display text-[clamp(2.4rem,11vw,3.2rem)] font-normal leading-[1.05]">
-                    {closed ? <>Merci d&apos;avoir<br /><span className="italic text-amber-300">partagé ce jour</span></> : <>Serez-vous<br /><span className="italic text-amber-300">des nôtres ?</span></>}
+                    {closed ? <>{t('Merci d’avoir')}<br /><span className="italic text-amber-300">{t('partagé ce jour')}</span></> : <>{t('Serez-vous')}<br /><span className="italic text-amber-300">{t('des nôtres ?')}</span></>}
                   </motion.h2>
                   <motion.p {...rise(1)} className="mt-4 max-w-xs text-white/80">
-                    {closed ? 'Le mariage a eu lieu : les réponses sont closes.' : canRespond ? 'Votre réponse nous aide à tout préparer.' : 'Répondez depuis le lien personnel reçu par WhatsApp.'}
+                    {closed ? t('Le mariage a eu lieu : les réponses sont closes.') : canRespond ? t('Votre réponse nous aide à tout préparer.') : t('Répondez depuis le lien personnel reçu par WhatsApp.')}
                   </motion.p>
                   <motion.div {...rise(2)} className="mt-9 grid w-full max-w-xs gap-3">
                     {canRespond && (
                       <button type="button" {...stop} onClick={() => onDone(true)} className="min-h-[52px] rounded-full bg-white px-6 text-base font-semibold text-[#2a1420] shadow-lg active:scale-[0.98]">
-                        Répondre à l&apos;invitation
+                        {t('Répondre à l’invitation')}
                       </button>
                     )}
                     <button type="button" {...stop} onClick={() => onDone(false)} className="min-h-[52px] rounded-full px-6 text-base font-semibold text-white ring-1 ring-white/40 hover:bg-white/10">
-                      Voir toute l&apos;invitation
+                      {t('Voir toute l’invitation')}
                     </button>
                   </motion.div>
                 </div>
@@ -266,12 +269,12 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
               {(m.partner_1_name?.[0] ?? '') + (m.partner_2_name?.[0] ?? '')}
             </span>
             <span className="min-w-0 flex-1 truncate text-sm font-semibold drop-shadow">{couple}</span>
-            {held && <Pause className="h-4 w-4 text-white/80" aria-label="En pause" />}
+            {held && <Pause className="h-4 w-4 text-white/80" aria-label={t('En pause')} />}
             <button
               type="button"
               {...stop}
               onClick={() => onDone(false)}
-              aria-label="Fermer et voir l'invitation"
+              aria-label={t('Fermer et voir l’invitation')}
               className="pointer-events-auto grid h-10 w-10 place-items-center rounded-full text-white/90 hover:bg-white/10"
             >
               <X className="h-5 w-5" />
@@ -281,8 +284,8 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
 
         {/* Navigation accessible au clavier et aux lecteurs d'écran */}
         <div className="sr-only">
-          <button type="button" onClick={() => go(-1)} disabled={index === 0}>Écran précédent</button>
-          <button type="button" onClick={() => go(1)} disabled={index === last}>Écran suivant</button>
+          <button type="button" onClick={() => go(-1)} disabled={index === 0}>{t('Écran précédent')}</button>
+          <button type="button" onClick={() => go(1)} disabled={index === last}>{t('Écran suivant')}</button>
         </div>
         {index === 0 && (
           <motion.p
@@ -291,7 +294,7 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
             animate={{ opacity: [0, 1, 1, 0] }}
             transition={{ duration: 4, delay: 1.2 }}
           >
-            Touchez pour avancer
+            {t('Touchez pour avancer')}
           </motion.p>
         )}
       </div>

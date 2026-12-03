@@ -29,6 +29,9 @@ import AfterWeddingPromo from '../../../components/rsvp/AfterWeddingPromo';
 import GuestTicketCard from '../../../components/rsvp/GuestTicketCard';
 import { coupleInitials, resolveTemplate } from '../../../lib/invitation-templates';
 import posthog from 'posthog-js';
+import { I18nProvider, LangSwitch, useI18n } from '../../../lib/i18n/react';
+import { isLang } from '../../../lib/i18n/core';
+import { localizeInfos, localizedInvitationText } from '../../../lib/i18n/couple-content';
 
 const INACTIVE_ANSWER_MSG = "Votre réponse n'a pas pu être enregistrée : cette invitation n'est plus active. Rapprochez-vous des mariés si besoin.";
 
@@ -41,12 +44,15 @@ export default function PublicRSVP() {
         <Loader2 className="animate-spin text-rose-500" />
       </div>
     }>
-      <RSVPContent />
+      <I18nProvider>
+        <RSVPContent />
+      </I18nProvider>
     </Suspense>
   );
 }
 
 function RSVPContent() {
+  const { t, lang, setPreferred } = useI18n();
   const params = useParams();
   const id = params?.id; // ID du mariage
   const searchParams = useSearchParams();
@@ -115,7 +121,10 @@ function RSVPContent() {
           p_guest_id: guestId,
         });
         if (error) throw error;
-        if (data?.marriage) setMarriage(data.marriage);
+        if (data?.marriage) {
+          setMarriage(data.marriage);
+          if (isLang(data.marriage.invitation_lang)) setPreferred(data.marriage.invitation_lang);
+        }
 
         if (guestId) {
           const gData = data?.guest;
@@ -154,7 +163,7 @@ function RSVPContent() {
       setLoading(false);
     };
     fetchData();
-  }, [id, guestId, isDemo, isPreview, searchParams]);
+  }, [id, guestId, isDemo, isPreview, searchParams, setPreferred]);
 
   // Déclencher la pluie de confettis lors d'une confirmation
   const triggerConfetti = () => {
@@ -205,6 +214,10 @@ function RSVPContent() {
     window.parent?.postMessage({ type: 'studio-preview-ready' }, window.location.origin);
     return () => window.removeEventListener('message', onMessage);
   }, [isPreview]);
+
+  // Aperçu du Studio : la langue choisie par le couple s'applique tout de suite (sauf choix FR / EN de la personne)
+  const previewLang = isPreview && !isDemo && isLang(m.invitation_lang) ? m.invitation_lang : null;
+  useEffect(() => { if (previewLang) setPreferred(previewLang); }, [previewLang, setPreferred]);
 
   const music = resolveMusic(m.music_url);
   const template = resolveTemplate(m.invitation_template);
@@ -271,9 +284,9 @@ function RSVPContent() {
   // Enregistrement de la réponse (formulaire de la page ou tiroir du modèle « L'Avant-première »).
   // Renvoie null si tout va bien, sinon le message d'erreur.
   const sendAnswer = async (values: typeof form): Promise<string | null> => {
-    if (!values.status) return 'Réponse manquante.';
+    if (!values.status) return t('Réponse manquante.');
     if (isPreview) { setSubmitted(true); return null; }
-    if (!guestId) return INACTIVE_ANSWER_MSG;
+    if (!guestId) return t(INACTIVE_ANSWER_MSG);
 
     setSending(true);
 
@@ -295,10 +308,10 @@ function RSVPContent() {
 
     if (error) {
       console.error('Erreur submit_rsvp:', error);
-      return "Votre réponse n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.";
+      return t("Votre réponse n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.");
     }
     // Aucune fiche mise à jour : l'invité a été retiré entre-temps par les mariés
-    if (!updated) return INACTIVE_ANSWER_MSG;
+    if (!updated) return t(INACTIVE_ANSWER_MSG);
     posthog.capture('rsvp_submitted', {
       response_status: values.status,
       attending_dot: flags.dot && values.attending_dot,
@@ -339,7 +352,7 @@ function RSVPContent() {
     <div className="h-screen flex items-center justify-center bg-white">
       <div className="flex flex-col items-center gap-4">
         <Heart className="w-12 h-12 text-rose-500 animate-pulse fill-rose-500" />
-        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">Préparation de votre invitation...</p>
+        <p className="text-xs font-bold text-slate-400 uppercase tracking-widest">{t('Préparation de votre invitation...')}</p>
       </div>
     </div>
   );
@@ -349,6 +362,7 @@ function RSVPContent() {
     const couple = [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ');
     return (
       <div className="min-h-screen bg-rose-50 flex items-center justify-center px-6 py-16" style={rsvpThemeStyle(m.primary_color, m.accent_color)}>
+        <LangSwitch className="fixed left-4 top-4 z-50" />
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
@@ -358,13 +372,15 @@ function RSVPContent() {
           <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--wed-primary) 12%, transparent)', color: 'var(--wed-primary)' }}>
             <Heart className="h-6 w-6" />
           </div>
-          {couple && <p className="eyebrow mb-2">Mariage de {couple}</p>}
-          <h1 className="font-display text-2xl text-ink">Cette invitation n&apos;est plus active</h1>
+          {couple && <p className="eyebrow mb-2">{t('Mariage de {couple}', { couple })}</p>}
+          <h1 className="font-display text-2xl text-ink">{t('Cette invitation n’est plus active')}</h1>
           <p className="mt-4 text-sm leading-relaxed text-slate-600">
-            Le lien que vous avez ouvert ne correspond plus à une invitation en cours pour le mariage{couple ? <> de {couple}</> : ' des mariés'}.
+            {couple
+              ? t('Le lien que vous avez ouvert ne correspond plus à une invitation en cours pour le mariage de {couple}.', { couple })
+              : t('Le lien que vous avez ouvert ne correspond plus à une invitation en cours pour le mariage des mariés.')}
           </p>
           <p className="mt-3 text-sm leading-relaxed text-slate-600">
-            Si vous pensez qu&apos;il s&apos;agit d&apos;une erreur, nous vous invitons à vous rapprocher directement des mariés ou de la personne qui vous a transmis ce lien.
+            {t('Si vous pensez qu’il s’agit d’une erreur, nous vous invitons à vous rapprocher directement des mariés ou de la personne qui vous a transmis ce lien.')}
           </p>
         </motion.div>
       </div>
@@ -393,7 +409,7 @@ function RSVPContent() {
         transition={{ delay: 0.5, type: 'spring' }}
         onClick={toggleAudio}
         className="fixed top-4 right-4 z-50 px-3.5 py-2.5 bg-white/85 backdrop-blur-md rounded-full shadow-lg border border-white/60 text-rose-500 active:scale-95 transition-all flex items-center justify-center group"
-        title={isPlaying ? "Désactiver la musique" : "Activer la musique d'ambiance"}
+        title={isPlaying ? t('Désactiver la musique') : t('Activer la musique d’ambiance')}
       >
         {isPlaying ? (
           <div className="relative flex items-center justify-center">
@@ -403,7 +419,7 @@ function RSVPContent() {
         ) : (
           <div className="flex items-center gap-2">
             <VolumeX className="w-5 h-5 text-slate-400 group-hover:text-rose-500 transition-colors" />
-            <span className="text-[11px] font-semibold tracking-wide text-slate-600 pr-0.5 group-hover:text-rose-500 transition-colors">Musique</span>
+            <span className="text-[11px] font-semibold tracking-wide text-slate-600 pr-0.5 group-hover:text-rose-500 transition-colors">{t('Musique')}</span>
           </div>
         )}
       </motion.button>
@@ -414,9 +430,9 @@ function RSVPContent() {
         {showIntro && template === 'story' && (
           <StoryIntro
             key={introKey}
-            m={m}
+            m={{ ...m, invitation_text: localizedInvitationText(m.invitation_text, m.content_en, lang) }}
             flags={flags}
-            infos={sanitizeInfos(m.practical_info)}
+            infos={localizeInfos(sanitizeInfos(m.practical_info), m.content_en, lang)}
             guestName={shownGuestName || undefined}
             canRespond={(Boolean(guestId) || isPreview) && !closed}
             closed={closed}
@@ -429,7 +445,7 @@ function RSVPContent() {
             key={introKey}
             m={m}
             flags={flags}
-            infos={sanitizeInfos(m.practical_info)}
+            infos={localizeInfos(sanitizeInfos(m.practical_info), m.content_en, lang)}
             guestName={shownGuestName || undefined}
             canRespond={(Boolean(guestId) || isPreview) && !closed}
             closed={closed}
@@ -456,7 +472,7 @@ function RSVPContent() {
             initials={coupleInitials(m.partner_1_name, m.partner_2_name)}
             couple={[m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ')}
             guestName={shownGuestName || undefined}
-            dateLabel={m.wedding_date ? formatDateFr(typeof m.wedding_date === 'string' ? m.wedding_date : m.wedding_date.toISOString().slice(0, 10)) : undefined}
+            dateLabel={m.wedding_date ? formatDateFr(typeof m.wedding_date === 'string' ? m.wedding_date : m.wedding_date.toISOString().slice(0, 10), { lang }) : undefined}
             namesFont={m.names_font}
             onOpen={startMusicFromIntro}
             onDone={() => finishIntro()}
@@ -467,17 +483,23 @@ function RSVPContent() {
       {isDemo && (
         <div className="fixed inset-x-0 bottom-0 z-50 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <div className="flex w-full max-w-[430px] items-center gap-3 rounded-2xl bg-ink px-4 py-3 text-white shadow-2xl">
-            <p className="min-w-0 text-[12px] leading-snug"><strong className="block text-[13px]">Ceci est une démonstration</strong>Créez la vôtre en 5 minutes avec WeddingStudio.</p>
-            <Link href="/register" className="ml-auto shrink-0 rounded-xl bg-rose-500 px-3.5 py-2.5 text-[12px] font-extrabold text-white">Créer la mienne</Link>
+            <p className="min-w-0 text-[12px] leading-snug"><strong className="block text-[13px]">{t('Ceci est une démonstration')}</strong>{t('Créez la vôtre en 5 minutes avec WeddingStudio.')}</p>
+            <Link href="/register" className="ml-auto shrink-0 rounded-xl bg-rose-500 px-3.5 py-2.5 text-[12px] font-extrabold text-white">{t('Créer la mienne')}</Link>
           </div>
         </div>
       )}
 
       {isPreview && !isDemo && (
         <div className="fixed top-4 left-4 z-50 rounded-full bg-ink/85 px-3 py-1.5 text-[11px] font-semibold text-white backdrop-blur">
-          Aperçu · aucune réponse envoyée
+          {t('Aperçu · aucune réponse envoyée')}
         </div>
       )}
+
+      {/* Bouton FR / EN (au-dessus des écrans d'ouverture ; à droite en aperçu pour laisser place au bandeau) */}
+      <LangSwitch
+        className={`fixed z-[70] ${isPreview && !isDemo ? 'right-4 top-16' : showIntro && template !== 'enveloppe' ? 'left-3 top-[4.5rem]' : 'left-4 top-4'}`}
+        tone={showIntro && template !== 'enveloppe' ? 'dark' : 'light'}
+      />
 
       <div className={`w-full max-w-[450px] bg-white shadow-2xl relative min-h-screen overflow-x-hidden ${isDemo ? 'pb-32' : 'pb-12'}`}>
         
@@ -506,14 +528,14 @@ function RSVPContent() {
             primary={m.primary_color || '#9e3a55'}
             accent={resolveAccent(m.primary_color, m.accent_color)}
             guestName={shownGuestName || undefined}
-            invitationText={m.invitation_text}
+            invitationText={localizedInvitationText(m.invitation_text, m.content_en, lang)}
           />
 
           {/* TENUE ET PAGNE DE LA CÉRÉMONIE (migration 37) */}
           <DressCodeSection m={m} guestName={shownGuestName || undefined} theme={afr} />
 
           {/* INFOS PRATIQUES (dress code, contact, hébergement…) */}
-          <PracticalInfoSection infos={sanitizeInfos(m.practical_info)} theme={afr} />
+          <PracticalInfoSection infos={localizeInfos(sanitizeInfos(m.practical_info), m.content_en, lang)} theme={afr} />
 
           {/* FORMULAIRE RSVP */}
           <motion.div 
@@ -527,16 +549,16 @@ function RSVPContent() {
             <Themed theme={afr}>
             {closed ? (
               <div className="text-center">
-                <p className="eyebrow mb-2">Merci</p>
-                <p className="font-display text-xl text-ink">Le mariage a eu lieu</p>
-                <p className="mt-2 text-sm text-slate-500">Les réponses sont closes. Merci à tous d&apos;avoir partagé ce moment avec {[m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ') || 'les mariés'}.</p>
+                <p className="eyebrow mb-2">{t('Merci')}</p>
+                <p className="font-display text-xl text-ink">{t('Le mariage a eu lieu')}</p>
+                <p className="mt-2 text-sm text-slate-500">{t('Les réponses sont closes. Merci à tous d’avoir partagé ce moment avec {couple}.', { couple: [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ') || t('les mariés') })}</p>
               </div>
             ) : !guestId && !isPreview ? (
               // Lien de faire-part partagé (sans invité) : la réponse se fait via le lien personnel
               <div className="text-center">
-                <p className="eyebrow mb-2">Votre réponse</p>
-                <p className="font-display text-xl text-ink">Répondez depuis votre invitation personnelle</p>
-                <p className="mt-2 text-sm text-slate-500">Utilisez le lien reçu par WhatsApp : il vous est réservé et permet d&apos;indiquer votre présence.</p>
+                <p className="eyebrow mb-2">{t('Votre réponse')}</p>
+                <p className="font-display text-xl text-ink">{t('Répondez depuis votre invitation personnelle')}</p>
+                <p className="mt-2 text-sm text-slate-500">{t('Utilisez le lien reçu par WhatsApp : il vous est réservé et permet d’indiquer votre présence.')}</p>
               </div>
             ) : !submitted ? (
               <>
@@ -547,8 +569,8 @@ function RSVPContent() {
               )}
               <form onSubmit={handleSubmit} className="space-y-6">
                 <div className="text-center mb-6">
-                  <p className="eyebrow mb-1" style={afr ? { color: afr.accent } : undefined}>Réponse de</p>
-                  <h2 className="text-2xl font-normal text-slate-800" style={afr ? { color: afr.ink } : undefined}>{shownGuestName || (isPreview ? "Prénom de l'invité" : "Cher invité")}</h2>
+                  <p className="eyebrow mb-1" style={afr ? { color: afr.accent } : undefined}>{t('Réponse de')}</p>
+                  <h2 className="text-2xl font-normal text-slate-800" style={afr ? { color: afr.ink } : undefined}>{shownGuestName || (isPreview ? t('Prénom de l’invité') : t('Cher invité'))}</h2>
                   {afr && <AfricanFrieze color={afr.dash} />}
                 </div>
 
@@ -566,7 +588,7 @@ function RSVPContent() {
                     }`}
                     style={afr ? (form.status === 'confirmé' ? { background: afr.strong, color: afr.onStrong } : { background: afr.paper, color: afr.strong, borderColor: afr.line }) : undefined}
                   >
-                    Je serai là
+                    {t('Je serai là')}
                   </button>
                   <button 
                     type="button" 
@@ -581,7 +603,7 @@ function RSVPContent() {
                     }`}
                     style={afr ? (form.status === 'décliné' ? { background: afr.ink, color: afr.card } : { background: afr.paper, color: afr.strong, borderColor: afr.line }) : undefined}
                   >
-                    Je ne pourrai pas
+                    {t('Je ne pourrai pas')}
                   </button>
                 </div>
 
@@ -597,7 +619,7 @@ function RSVPContent() {
                       {/* OPTION RAPIDE OU ÉVÉNEMENTS PERSONNALISÉS */}
                       <div className="space-y-3">
                         <label className="text-[10px] font-black uppercase tracking-widest text-slate-400 block" style={afr ? { color: afr.accent } : undefined}>
-                          À quels moments serez-vous présent(e) ?
+                          {t('À quels moments serez-vous présent(e) ?')}
                         </label>
 
                         <div className="grid grid-cols-2 gap-2 p-1 bg-slate-100 rounded-2xl" style={afr ? { background: afr.fieldAlt } : undefined}>
@@ -611,7 +633,7 @@ function RSVPContent() {
                             }`}
                             style={afr ? (allEventsSelected ? { background: afr.paper, color: afr.ink } : { color: afr.soft }) : undefined}
                           >
-                            Tous les moments
+                            {t('Tous les moments')}
                           </button>
                           <button
                             type="button"
@@ -623,7 +645,7 @@ function RSVPContent() {
                             }`}
                             style={afr ? (!allEventsSelected ? { background: afr.paper, color: afr.ink } : { color: afr.soft }) : undefined}
                           >
-                            Sur-mesure
+                            {t('Sur-mesure')}
                           </button>
                         </div>
 
@@ -633,7 +655,7 @@ function RSVPContent() {
                           {flags.dot && (
                             <EventCheckbox 
                               icon={Handshake}
-                              title="Dot"
+                              title={t('Dot')}
                               checked={form.attending_dot}
                               onChange={() => handleToggleEvent('attending_dot')}
                               theme={afr}
@@ -644,7 +666,7 @@ function RSVPContent() {
                           {flags.civil && (
                             <EventCheckbox 
                               icon={Landmark}
-                              title="Mairie"
+                              title={t('Mairie')}
                               checked={form.attending_civil}
                               onChange={() => handleToggleEvent('attending_civil')}
                               theme={afr}
@@ -655,7 +677,7 @@ function RSVPContent() {
                           {flags.religious && (
                             <EventCheckbox 
                               icon={Cross}
-                              title="Église"
+                              title={t('Église')}
                               checked={form.attending_church}
                               onChange={() => handleToggleEvent('attending_church')}
                               theme={afr}
@@ -666,7 +688,7 @@ function RSVPContent() {
                           {flags.reception && (
                             <EventCheckbox 
                               icon={GlassWater}
-                              title="Réception & Dîner"
+                              title={t('Réception & Dîner')}
                               checked={form.attending_reception}
                               onChange={() => handleToggleEvent('attending_reception')}
                               theme={afr}
@@ -679,7 +701,7 @@ function RSVPContent() {
 
                       {/* NOTES */}
                       <textarea 
-                        placeholder="Un petit mot pour nous ? (Allergies, musique...)" 
+                        placeholder={t('Un petit mot pour nous ? (Allergies, musique...)')} 
                         className="w-full p-4 bg-slate-50 rounded-2xl text-sm font-medium outline-none h-24 resize-none focus:ring-2 focus:ring-rose-200 transition-all"
                         style={afr ? { background: afr.paper, border: `1.5px dotted ${afr.dash}`, color: afr.ink } : undefined}
                         value={form.notes}
@@ -709,7 +731,7 @@ function RSVPContent() {
                       style={afr ? { backgroundColor: afr.strong, color: afr.onStrong } : { backgroundColor: 'var(--wed-primary)', color: 'var(--wed-on-primary)' }}
                     >
                       {sending ? <Loader2 className="w-5 h-5 animate-spin" /> : <CheckCircle2 className="w-5 h-5" />}
-                      Valider ma réponse
+                      {t('Valider ma réponse')}
                     </motion.button>
                   )}
                 </AnimatePresence>
@@ -732,8 +754,8 @@ function RSVPContent() {
                     <CheckCircle2 className="w-10 h-10" />
                 </motion.div>
                 <div>
-                    <h3 className="text-2xl font-black text-slate-900" style={afr ? { color: afr.ink } : undefined}>C'est noté !</h3>
-                    <p className="text-slate-500 font-medium text-sm mt-1">Merci pour votre réponse, {shownGuestName}.</p>
+                    <h3 className="text-2xl font-black text-slate-900" style={afr ? { color: afr.ink } : undefined}>{t('C’est noté !')}</h3>
+                    <p className="text-slate-500 font-medium text-sm mt-1">{t('Merci pour votre réponse, {name}.', { name: shownGuestName })}</p>
                 </div>
                 {guestId && !isPreview && savedStatus === 'confirmé' && (
                   <GuestTicketCard m={m} marriageId={String(id)} guestId={guestId} theme={afr} />
@@ -751,10 +773,10 @@ function RSVPContent() {
         <div className="mt-10 text-center px-8">
             <Heart className="w-5 h-5 text-rose-300 mx-auto mb-2 fill-rose-200 animate-pulse" />
             <p className="text-[10px] font-bold text-slate-300 uppercase tracking-widest leading-relaxed">
-              Fait avec amour pour le mariage de <br/> {m.partner_1_name} & {m.partner_2_name}
+              {t('Fait avec amour pour le mariage de')} <br/> {m.partner_1_name} & {m.partner_2_name}
             </p>
             {music.track?.credit && (
-              <p className="mt-3 text-[10px] text-slate-400">Musique : {music.track.credit}</p>
+              <p className="mt-3 text-[10px] text-slate-400">{t('Musique : {credit}', { credit: music.track.credit })}</p>
             )}
         </div>
       </div>

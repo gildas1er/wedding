@@ -1,5 +1,7 @@
 // Haut de la page d'invitation : les vraies dates des cérémonies, le compte à rebours et le programme rangé par jour.
-import { formatDateFr, toHHMM, toISODate } from './event-datetime';
+import { formatDateFr, formatHourEn, toHHMM, toISODate } from './event-datetime';
+
+type Lang = 'fr' | 'en';
 import { mapsUrl } from './ceremonies';
 
 type Flags = { dot: boolean; civil: boolean; religious: boolean; reception: boolean };
@@ -46,39 +48,41 @@ export function programEvents(m: MarriageLike, flags: Flags): ProgramEvent[] {
 }
 
 // Programme rangé par jour : [{ day: '2027-05-27' | null, label: 'Jeudi 27 mai', events }]
-export function programByDay(events: ProgramEvent[]) {
+export function programByDay(events: ProgramEvent[], lang: Lang = 'fr') {
   const groups: { day: string | null; label: string; events: ProgramEvent[] }[] = [];
   for (const e of events) {
     const last = groups[groups.length - 1];
     if (last && last.day === e.date) last.events.push(e);
-    else groups.push({ day: e.date, label: e.date ? formatDateFr(e.date, { withYear: false }) : 'Date à venir', events: [e] });
+    else groups.push({ day: e.date, label: e.date ? formatDateFr(e.date, { withYear: false, lang }) : lang === 'en' ? 'Date to be announced' : 'Date à venir', events: [e] });
   }
   return groups;
 }
 
 // « 09:00 » -> « 9 h », « 20:30 » -> « 20 h 30 »
-export function hourLabel(hhmm: string | null) {
+export function hourLabel(hhmm: string | null, lang: Lang = 'fr') {
   if (!hhmm) return null;
+  if (lang === 'en') return formatHourEn(hhmm);
   const [h, min] = hhmm.split(':');
   return `${Number(h)} h${min && min !== '00' ? ` ${min}` : ''}`;
 }
 
-const longDate = (iso: string, withYear: boolean) => {
-  const s = new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
-  return s.replace(/^(\S+ )1 /, (_, w) => `${w}1er `);
+const longDate = (iso: string, withYear: boolean, lang: Lang = 'fr') => {
+  const s = new Date(`${iso}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
+  return lang === 'en' ? s : s.replace(/^(\S+ )1 /, (_, w) => `${w}1er `);
 };
 
 // « Samedi 29 mai 2027 » ou « Du jeudi 27 au vendredi 28 mai 2027 » d'après les cérémonies,
 // sinon la date du mariage saisie dans le compte
-export function dateSummary(m: MarriageLike, events: ProgramEvent[]) {
+export function dateSummary(m: MarriageLike, events: ProgramEvent[], lang: Lang = 'fr') {
   const days = [...new Set(events.map((e) => e.date).filter(Boolean) as string[])].sort();
   if (days.length === 0) {
     const w = weddingISO(m);
-    return { label: w ? cap(longDate(w, true)) : 'Date à venir', several: false, first: w };
+    return { label: w ? cap(longDate(w, true, lang)) : lang === 'en' ? 'Date to be announced' : 'Date à venir', several: false, first: w };
   }
   const first = days[0];
   const last = days[days.length - 1];
-  if (first === last) return { label: cap(longDate(first, true)), several: false, first };
+  if (first === last) return { label: cap(longDate(first, true, lang)), several: false, first };
+  if (lang === 'en') return { label: `${longDate(first, !sameYearOf(first, last), 'en')} to ${longDate(last, true, 'en')}`, several: true, first };
   const sameYear = first.slice(0, 4) === last.slice(0, 4);
   const sameMonth = sameYear && first.slice(5, 7) === last.slice(5, 7);
   const start = sameMonth
@@ -87,6 +91,7 @@ export function dateSummary(m: MarriageLike, events: ProgramEvent[]) {
   return { label: `Du ${start} au ${longDate(last, true)}`, several: true, first };
 }
 
+const sameYearOf = (a: string, b: string) => a.slice(0, 4) === b.slice(0, 4);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 // Jours restants avant la première cérémonie (null si elle est passée ou inconnue)

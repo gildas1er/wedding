@@ -46,19 +46,30 @@ export function toHHMM(value: string | null | undefined): string | null {
   return h < 24 && min < 60 ? `${pad(h)}:${pad(min)}` : null;
 }
 
-// -> "Jeudi 27 août 2026" (ou le texte d'origine s'il n'est pas reconnu)
-export function formatDateFr(value: string | null | undefined, { withYear = true } = {}): string {
+// -> "Jeudi 27 août 2026" / "Thursday, August 27, 2026" (ou le texte d'origine s'il n'est pas reconnu)
+export function formatDateFr(value: string | null | undefined, { withYear = true, lang = 'fr' }: { withYear?: boolean; lang?: 'fr' | 'en' } = {}): string {
   const iso = toISODate(value);
   if (!iso) return value ?? '';
   const date = new Date(`${iso}T12:00:00`);
-  const s = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
+  const s = date.toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', ...(withYear ? { year: 'numeric' } : {}) });
+  if (lang === 'en') return s;
   // « 1 décembre » -> « 1er décembre »
   const withOrdinal = s.replace(/^(\S+ )1 /, (_, weekday) => `${weekday}1er `);
   return withOrdinal.charAt(0).toUpperCase() + withOrdinal.slice(1);
 }
 
-// -> "09h00" (ou le texte d'origine s'il n'est pas reconnu)
-export function formatHourFr(value: string | null | undefined): string {
+// -> "09h00" / "9:00 AM" (ou le texte d'origine s'il n'est pas reconnu)
+export function formatHourFr(value: string | null | undefined, lang: 'fr' | 'en' = 'fr'): string {
   const hhmm = toHHMM(value);
-  return hhmm ? hhmm.replace(':', 'h') : value ?? '';
+  if (!hhmm) return value ?? '';
+  if (lang === 'en') return formatHourEn(hhmm);
+  return hhmm.replace(':', 'h');
+}
+
+// "14:30" -> "2:30 PM", "09:00" -> "9 AM"
+export function formatHourEn(hhmm: string): string {
+  const [h, min] = hhmm.split(':').map(Number);
+  const suffix = h < 12 ? 'AM' : 'PM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return min ? `${h12}:${String(min).padStart(2, '0')} ${suffix}` : `${h12} ${suffix}`;
 }

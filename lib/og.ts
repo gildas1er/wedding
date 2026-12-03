@@ -16,6 +16,8 @@ export type OgMarriage = {
   primary_color?: string | null;
   accent_color?: string | null;
   invitation_text?: string | null;
+  invitation_lang?: string | null; // migration 39
+  content_en?: unknown;
 };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

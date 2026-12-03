@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Heart, Save, Palette, Image as ImageIcon, Loader2, Clock, MapPin, Calendar,
   Check, Landmark, PartyPopper, Link as LinkIcon, Cross, AlertCircle, ExternalLink,
-  MessageCircle, Smartphone, RotateCcw, Music, Info, LayoutTemplate, Play, Handshake, Ticket, Lock, Shirt, type LucideIcon,
+  MessageCircle, Smartphone, RotateCcw, Music, Info, LayoutTemplate, Play, Handshake, Ticket, Lock, Shirt, Languages, type LucideIcon,
 } from 'lucide-react';
 import imageCompression from 'browser-image-compression';
 import { supabase } from '../../lib/supabase';
@@ -13,6 +13,9 @@ import PalettePicker from '../../../components/studio/PalettePicker';
 import MusicPicker from '../../../components/studio/MusicPicker';
 import PracticalInfoEditor from '../../../components/studio/PracticalInfoEditor';
 import FamilyDressEditor from '../../../components/studio/FamilyDressEditor';
+import LanguageEditor from '../../../components/studio/LanguageEditor';
+import { isLang, type Lang } from '../../../lib/i18n/core';
+import { readContentEn, type CoupleContentEn } from '../../../lib/i18n/couple-content';
 import {
   BOGOLAN_PATTERN, EMPTY_PAGNE, KITA_PATTERN, VILLAGE_GROUND, isAfricanTemplate, preparePagneForSave, readDressColors, readPagne, resolveDressCode, waxPattern,
   type CeremonyPagne, type DressCode,
@@ -68,6 +71,8 @@ type Config = {
   dress_code: DressCode | '';
   dress_colors: string[];
   ceremony_pagne: CeremonyPagne;
+  invitation_lang: Lang;
+  content_en: CoupleContentEn;
 };
 
 const EMPTY_CONFIG: Config = {
@@ -95,6 +100,8 @@ const EMPTY_CONFIG: Config = {
   dress_code: '',
   dress_colors: [],
   ceremony_pagne: EMPTY_PAGNE,
+  invitation_lang: 'fr',
+  content_en: {},
 };
 
 // Colonnes ajoutées par les migrations 3 et 4 (enregistrées à part pour ne pas bloquer le reste)
@@ -109,6 +116,7 @@ const NAMES_FONT_KEYS = ['names_font'] as const;
 const TICKET_KEYS = ['ticket_release'] as const;
 const DOT_KEYS = ['show_dot', 'dot_date', 'dot_hour', 'dot_location', 'dot_maps_url'] as const;
 const AFRICAN_KEYS = ['family_1', 'family_2', 'dress_code', 'dress_colors', 'ceremony_pagne'] as const;
+const LANG_KEYS = ['invitation_lang', 'content_en'] as const;
 const MAX_MUSIC_MB = 10;
 
 const MAX_UPLOAD_MB = 15;
@@ -135,6 +143,7 @@ export default function InvitationStudio() {
   const [namesFontAvailable, setNamesFontAvailable] = useState(true);
   const [ticketAvailable, setTicketAvailable] = useState(true);
   const [africanAvailable, setAfricanAvailable] = useState(true);
+  const [langAvailable, setLangAvailable] = useState(true);
   const [pagneStage, setPagneStage] = useState<string | null>(null);
   const [previewTab, setPreviewTab] = useState<'rsvp' | 'whatsapp'>('rsvp');
 
@@ -167,6 +176,7 @@ export default function InvitationStudio() {
         setNamesFontAvailable('names_font' in data);
         setTicketAvailable('ticket_release' in data);
         setAfricanAvailable('family_1' in data);
+        setLangAvailable('invitation_lang' in data);
 
         // Conversion des anciennes saisies en texte libre vers les formats des sélecteurs
         const year = data.wedding_date ? new Date(data.wedding_date).getFullYear() : undefined;
@@ -219,6 +229,8 @@ export default function InvitationStudio() {
           dress_code: resolveDressCode(data.dress_code) ?? '',
           dress_colors: readDressColors(data.dress_colors),
           ceremony_pagne: { ...readPagne(data.ceremony_pagne) },
+          invitation_lang: isLang(data.invitation_lang) ? data.invitation_lang : 'fr',
+          content_en: readContentEn(data.content_en),
         };
         setLegacyValues(legacy);
         setConfig(loaded);
@@ -348,6 +360,19 @@ export default function InvitationStudio() {
           dress_code: config.dress_code || null,
           dress_colors: config.dress_code === 'couleurs' ? readDressColors(config.dress_colors) : [],
           ceremony_pagne: preparedPagne.value,
+        },
+      },
+      {
+        keys: LANG_KEYS, label: "la migration 39 (langue de l'invitation)", onMissing: () => setLangAvailable(false),
+        values: {
+          invitation_lang: config.invitation_lang,
+          // Seules les rubriques encore présentes gardent leur version anglaise
+          content_en: (() => {
+            const en = readContentEn(config.content_en);
+            const ids = new Set(preparedInfos.infos.map((i) => i.id));
+            const infos = Object.fromEntries(Object.entries(en.infos ?? {}).filter(([id]) => ids.has(id)));
+            return { ...(en.invitation_text ? { invitation_text: en.invitation_text } : {}), ...(Object.keys(infos).length ? { infos } : {}) };
+          })(),
         },
       },
       {
@@ -707,6 +732,23 @@ export default function InvitationStudio() {
               </p>
             )}
             <PracticalInfoEditor value={config.practical_info} onChange={(v) => set('practical_info', v)} />
+          </Card>
+
+          <Card guide="studio-language" icon={Languages} title="Langue de l'invitation" subtitle="La langue dans laquelle vos invités découvrent l'invitation, et la version anglaise de vos textes.">
+            {!langAvailable && (
+              <p className="flex items-start gap-2 rounded-xl bg-amber-50 p-3 text-xs text-amber-800 ring-1 ring-amber-200">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                Pour enregistrer ces réglages, lancez la migration « 20261203_39_langue_invitation.sql » dans Supabase. En attendant, l&apos;aperçu fonctionne.
+              </p>
+            )}
+            <LanguageEditor
+              lang={config.invitation_lang}
+              content={config.content_en}
+              invitationText={config.invitation_text}
+              infos={config.practical_info}
+              onChangeLang={(l) => set('invitation_lang', l)}
+              onChangeContent={(c) => set('content_en', c)}
+            />
           </Card>
 
           <Card guide="studio-ticket" icon={Ticket} title="Billet d'entrée" subtitle="Chaque invité qui confirme reçoit un billet à son nom, avec un QR code scanné à l'accueil.">

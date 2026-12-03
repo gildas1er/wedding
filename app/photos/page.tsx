@@ -4,6 +4,7 @@ import { Camera, Upload, CheckCircle2, Loader2, Sparkles, Heart, X, Image as Ima
 import { guestSupabase } from '../../lib/supabase-guest';
 import imageCompression from 'browser-image-compression';
 import { usePublicMarriage } from '../../lib/use-public-marriage';
+import { I18nProvider, LangSwitch, useI18n, type TFunction } from '../../lib/i18n/react';
 import posthog from 'posthog-js';
 
 const MAX_PHOTOS_LIMIT = 5; 
@@ -17,21 +18,31 @@ interface SelectedFile {
 class UploadError extends Error {}
 
 // Message compréhensible à partir d'une erreur Supabase
-function describeError(error: { message?: string; statusCode?: string | number }, fallback: string) {
+function describeError(error: { message?: string; statusCode?: string | number }, fallback: string, t: TFunction) {
   const msg = (error.message || '').toLowerCase();
-  if (msg.includes('space_archived')) return "Le mariage a eu lieu : l'envoi de photos est terminé.";
-  if (msg.includes('album_required') || msg.includes('album_path')) return "Ce lien est incomplet : demandez aux mariés leur lien d'envoi de photos.";
+  if (msg.includes('space_archived')) return t('Le mariage a eu lieu : l’envoi de photos est terminé.');
+  if (msg.includes('album_required') || msg.includes('album_path')) return t('Ce lien est incomplet : demandez aux mariés leur lien d’envoi de photos.');
   // Limites d'envoi (migration 29)
-  if (msg.includes('album_rate')) return 'Beaucoup de photos ont été envoyées en peu de temps. Réessayez dans un moment.';
-  if (msg.includes('album_full')) return "L'album de ce mariage est complet : il ne peut plus recevoir de photos.";
-  if (msg.includes('row-level security') || msg.includes('unauthorized') || msg.includes('permission')) return `${fallback} Réessayez dans un moment ; si cela continue, prévenez les mariés.`;
-  if (msg.includes('payload too large') || msg.includes('exceeded') || String(error.statusCode) === '413') return 'Cette photo est trop lourde pour être envoyée.';
-  if (msg.includes('bucket not found')) return "L'album n'est pas encore configuré par les mariés.";
-  if (msg.includes('fetch') || msg.includes('network')) return 'La connexion semble interrompue. Vérifiez votre réseau puis réessayez.';
+  if (msg.includes('album_rate')) return t('Beaucoup de photos ont été envoyées en peu de temps. Réessayez dans un moment.');
+  if (msg.includes('album_full')) return t('L’album de ce mariage est complet : il ne peut plus recevoir de photos.');
+  if (msg.includes('row-level security') || msg.includes('unauthorized') || msg.includes('permission')) return `${fallback} ${t('Réessayez dans un moment ; si cela continue, prévenez les mariés.')}`;
+  if (msg.includes('payload too large') || msg.includes('exceeded') || String(error.statusCode) === '413') return t('Cette photo est trop lourde pour être envoyée.');
+  if (msg.includes('bucket not found')) return t('L’album n’est pas encore configuré par les mariés.');
+  if (msg.includes('fetch') || msg.includes('network')) return t('La connexion semble interrompue. Vérifiez votre réseau puis réessayez.');
   return fallback;
 }
 
 export default function DepotPhotosPage() {
+  return (
+    <I18nProvider>
+      <LangSwitch className="fixed left-4 top-4 z-50" />
+      <DepotPhotos />
+    </I18nProvider>
+  );
+}
+
+function DepotPhotos() {
+  const { t } = useI18n();
   // Lien partagé aux invités : /photos?id=<identifiant du mariage> reprend les prénoms et la palette du couple
   const [marriageId, setMarriageId] = useState<string | null | undefined>(undefined);
   useEffect(() => {
@@ -61,7 +72,7 @@ export default function DepotPhotosPage() {
       const filesArray = Array.from(e.target.files);
       
       if (selectedFiles.length + filesArray.length > MAX_PHOTOS_LIMIT) {
-        setErrorMsg(`Vous ne pouvez pas envoyer plus de ${MAX_PHOTOS_LIMIT} photos à la fois.`);
+        setErrorMsg(t('Vous ne pouvez pas envoyer plus de {n} photos à la fois.', { n: MAX_PHOTOS_LIMIT }));
         return;
       }
 
@@ -105,11 +116,11 @@ export default function DepotPhotosPage() {
         try {
           compressedFile = await imageCompression(currentItem.file, { maxSizeMB: 1.5, maxWidthOrHeight: 1920, useWebWorker: true, fileType: 'image/jpeg' });
         } catch {
-          throw new UploadError(`La photo « ${currentItem.file.name} » n'a pas pu être lue. Essayez une photo JPG ou PNG.`);
+          throw new UploadError(t('La photo « {name} » n’a pas pu être lue. Essayez une photo JPG ou PNG.', { name: currentItem.file.name }));
         }
 
         // 2. Envoi du fichier (toujours en tant qu'invité, voir lib/supabase-guest)
-        if (!validMarriageId) throw new UploadError("Ce lien est incomplet : demandez aux mariés leur lien d'envoi de photos.");
+        if (!validMarriageId) throw new UploadError(t('Ce lien est incomplet : demandez aux mariés leur lien d’envoi de photos.'));
         // Rangée dans le dossier du mariage (migration 14)
         const filePath = `invites/${validMarriageId}/${Date.now()}-${Math.random().toString(36).substring(2, 7)}.jpg`;
         const { error: storageError } = await guestSupabase.storage
@@ -117,7 +128,7 @@ export default function DepotPhotosPage() {
           .upload(filePath, compressedFile, { cacheControl: '3600', upsert: false, contentType: 'image/jpeg' });
         if (storageError) {
           console.error('Envoi de la photo refusé :', storageError);
-          throw new UploadError(describeError(storageError, "L'envoi de la photo a été refusé par le serveur."));
+          throw new UploadError(describeError(storageError, t('L’envoi de la photo a été refusé par le serveur.'), t));
         }
 
         // 3. Nom et message de l'invité
@@ -128,7 +139,7 @@ export default function DepotPhotosPage() {
           console.error('Enregistrement du message refusé :', dbError);
           // Pas de photo orpheline sans son nom ni son message
           await guestSupabase.storage.from('wedding-photos').remove([filePath]);
-          throw new UploadError(describeError(dbError, "Votre message n'a pas pu être enregistré."));
+          throw new UploadError(describeError(dbError, t('Votre message n’a pas pu être enregistré.'), t));
         }
 
         // Photo envoyée : retirée de la sélection pour ne jamais la renvoyer en double
@@ -142,8 +153,8 @@ export default function DepotPhotosPage() {
       setGuestName('');
       setMessage('');
     } catch (err: unknown) {
-      const reason = err instanceof UploadError ? err.message : 'La connexion semble interrompue. Vérifiez votre réseau puis réessayez.';
-      setErrorMsg(sent > 0 ? `${sent} photo${sent > 1 ? 's' : ''} envoyée${sent > 1 ? 's' : ''}. ${reason}` : reason);
+      const reason = err instanceof UploadError ? err.message : t('La connexion semble interrompue. Vérifiez votre réseau puis réessayez.');
+      setErrorMsg(sent > 0 ? `${sent > 1 ? t('{n} photos envoyées.', { n: sent }) : t('1 photo envoyée.')} ${reason}` : reason);
     } finally {
       setIsUploading(false);
       setCurrentUploadingName('');
@@ -166,22 +177,22 @@ export default function DepotPhotosPage() {
           <div className="inline-flex items-center gap-1 bg-amber-50 text-amber-600 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider mb-2">
             <Sparkles className="w-3 h-3" /> Live Album
           </div>
-          <h1 className="text-2xl font-normal text-slate-900 tracking-tight">Partagez vos souvenirs</h1>
+          <h1 className="text-2xl font-normal text-slate-900 tracking-tight">{t('Partagez vos souvenirs')}</h1>
           <p className="text-xs text-slate-400 mt-1 px-4">
-            Envoyez vos photos en un instant pour alimenter l'album des mariés.
+            {t('Envoyez vos photos en un instant pour alimenter l’album des mariés.')}
           </p>
         </div>
 
         {/* FORMULAIRE */}
         {marriageId !== undefined && !validMarriageId ? (
           <div className="flex flex-1 flex-col items-center justify-center rounded-[1.5rem] bg-slate-50 p-8 text-center">
-            <p className="font-display text-xl text-ink">Lien incomplet</p>
-            <p className="mt-2 text-sm text-slate-500">Pour envoyer vos photos, utilisez le lien ou le QR code partagé par les mariés.</p>
+            <p className="font-display text-xl text-ink">{t('Lien incomplet')}</p>
+            <p className="mt-2 text-sm text-slate-500">{t('Pour envoyer vos photos, utilisez le lien ou le QR code partagé par les mariés.')}</p>
           </div>
         ) : photosClosed ? (
           <div className="flex flex-1 flex-col items-center justify-center rounded-[1.5rem] bg-slate-50 p-8 text-center">
-            <p className="font-display text-xl text-ink">L&apos;envoi de photos est terminé</p>
-            <p className="mt-2 text-sm text-slate-500">Le mariage a eu lieu. Merci pour tous les souvenirs partagés !</p>
+            <p className="font-display text-xl text-ink">{t('L’envoi de photos est terminé')}</p>
+            <p className="mt-2 text-sm text-slate-500">{t('Le mariage a eu lieu. Merci pour tous les souvenirs partagés !')}</p>
           </div>
         ) : (
         <form onSubmit={handleUpload} className="space-y-4 flex-1 flex flex-col">
@@ -194,8 +205,8 @@ export default function DepotPhotosPage() {
                 <div className="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center mx-auto text-slate-600 group-hover:scale-105 transition-transform">
                   <Camera className="w-6 h-6" />
                 </div>
-                <p className="text-xs font-bold text-slate-700">Prendre ou sélectionner des photos</p>
-                <p className="text-[10px] text-slate-400">Maximum {MAX_PHOTOS_LIMIT} photos à la fois</p>
+                <p className="text-xs font-bold text-slate-700">{t('Prendre ou sélectionner des photos')}</p>
+                <p className="text-[10px] text-slate-400">{t('Maximum {n} photos à la fois', { n: MAX_PHOTOS_LIMIT })}</p>
               </div>
             </label>
           )}
@@ -205,10 +216,10 @@ export default function DepotPhotosPage() {
             <div className="space-y-2">
               <div className="flex items-center justify-between px-1">
                 <span className="text-[11px] font-black uppercase tracking-wider text-slate-400">
-                  Photos sélectionnées ({selectedFiles.length}/{MAX_PHOTOS_LIMIT})
+                  {t('Photos sélectionnées ({n}/{max})', { n: selectedFiles.length, max: MAX_PHOTOS_LIMIT })}
                 </span>
                 <label className="text-[11px] font-bold text-rose-500 hover:text-rose-600 cursor-pointer">
-                  + Ajouter
+                  {t('+ Ajouter')}
                   <input type="file" accept="image/*" multiple onChange={handleFileChange} className="hidden" />
                 </label>
               </div>
@@ -216,7 +227,7 @@ export default function DepotPhotosPage() {
               <div className="grid grid-cols-3 gap-2 bg-slate-50 p-3 rounded-[1.5rem] border border-slate-100">
                 {selectedFiles.map((item) => (
                   <div key={item.id} className="relative aspect-square rounded-xl overflow-hidden bg-slate-200 border border-slate-200">
-                    <img src={item.previewUrl} alt="Miniature" className="w-full h-full object-cover" />
+                    <img src={item.previewUrl} alt={t('Miniature')} className="w-full h-full object-cover" />
                     <button
                       type="button"
                       onClick={() => removeFile(item.id, item.previewUrl)}
@@ -236,7 +247,7 @@ export default function DepotPhotosPage() {
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-amber-300" />
-                  <span className="text-xs font-black uppercase tracking-wider text-amber-300">Envoi en cours</span>
+                  <span className="text-xs font-black uppercase tracking-wider text-amber-300">{t('Envoi en cours')}</span>
                 </div>
                 <span className="text-xs font-black bg-white/10 px-2.5 py-1 rounded-full">
                   {uploadProgress.current} / {uploadProgress.total}
@@ -255,7 +266,7 @@ export default function DepotPhotosPage() {
               <div className="flex items-center gap-2 text-white/60 bg-white/5 p-2.5 rounded-xl truncate">
                 <ImageIcon size={14} className="shrink-0 text-white/40" />
                 <p className="text-[10px] font-medium truncate">
-                  Envoi de : <span className="text-white font-bold">{currentUploadingName || "Fichier..."}</span>
+                  {t('Envoi de :')} <span className="text-white font-bold">{currentUploadingName || t('Fichier...')}</span>
                 </p>
               </div>
             </div>
@@ -266,11 +277,11 @@ export default function DepotPhotosPage() {
             <div className="space-y-3">
               <div>
                 <label className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-1 ml-1">
-                  Votre Prénom & Nom
+                  {t('Votre prénom et nom')}
                 </label>
                 <input
                   type="text"
-                  placeholder="Ex: Priscille"
+                  placeholder={t('Ex : Priscille')}
                   value={guestName}
                   onChange={(e) => setGuestName(e.target.value)}
                   maxLength={50}
@@ -281,10 +292,10 @@ export default function DepotPhotosPage() {
 
               <div>
                 <label className="text-[11px] font-black uppercase tracking-wider text-slate-400 block mb-1 ml-1">
-                  Un petit mot pour les mariés (Optionnel)
+                  {t('Un petit mot pour les mariés (facultatif)')}
                 </label>
                 <textarea
-                  placeholder="Laissez un message attentionné..."
+                  placeholder={t('Laissez un message attentionné...')}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   maxLength={200}
@@ -299,7 +310,7 @@ export default function DepotPhotosPage() {
           {isSuccess && !isUploading && (
             <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 flex items-center gap-3 text-emerald-800">
               <CheckCircle2 className="w-5 h-5 text-emerald-500 shrink-0" />
-              <p className="text-xs font-bold">Vos photos et votre message ont été transmis ! Merci</p>
+              <p className="text-xs font-bold">{t('Vos photos et votre message ont été transmis ! Merci')}</p>
             </div>
           )}
 
@@ -321,7 +332,7 @@ export default function DepotPhotosPage() {
               }`}
             >
               <Upload className="w-4 h-4" />
-              Envoyer les {selectedFiles.length} photos
+              {selectedFiles.length > 1 ? t('Envoyer les {n} photos', { n: selectedFiles.length }) : t('Envoyer la photo')}
             </button>
           )}
         </form>
@@ -331,7 +342,7 @@ export default function DepotPhotosPage() {
         <div className="text-center pt-6 mt-6 border-t border-slate-50">
           <Heart className="w-4 h-4 text-rose-200 mx-auto mb-1 fill-rose-200" />
           <p className="text-[9px] font-bold text-slate-300 uppercase tracking-widest">
-            {coupleNames || 'Les mariés'}
+            {coupleNames || t('Les mariés')}
           </p>
         </div>
 

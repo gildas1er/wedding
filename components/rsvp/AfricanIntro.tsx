@@ -14,6 +14,7 @@ import {
   type AfricanTemplate,
   type InvitationLike,
 } from '../../lib/african-invitation';
+import { useI18n } from '../../lib/i18n/react';
 import { resolveAccent } from '../../lib/palettes';
 import { coupleInitials } from '../../lib/invitation-templates';
 
@@ -53,16 +54,17 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
   const openPagne = () => { touch(); setOpened(true); };
   const leave = () => { touch(); setLeaving(true); };
 
+  const { t, lang } = useI18n();
   const primary = m.primary_color || '#9e3a55';
   const accent = resolveAccent(m.primary_color, m.accent_color);
   const s = STYLES[style];
   const ctaBg = s.cta ?? primary;
   const couple = [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ');
   const initials = coupleInitials(m.partner_1_name, m.partner_2_name).join(' · ');
-  const heading = invitationHeading(flags);
-  const families = familiesPhrase(m.family_1, m.family_2);
-  const when = mainEvent(m, flags);
-  const tag = dressTag(m.dress_code);
+  const heading = invitationHeading(flags, lang);
+  const families = familiesPhrase(m.family_1, m.family_2, lang);
+  const when = mainEvent(m, flags, lang);
+  const tag = dressTag(m.dress_code, lang);
   const wax = waxPattern(primary, accent);
   const ease = [0.7, 0, 0.2, 1] as const;
 
@@ -73,11 +75,11 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
           {families.lead}<span className="my-0.5 block text-[15px] font-semibold tracking-[0.12em]" style={{ color: s.ink }}>{families.names}</span>{families.verb} {heading.to}
         </p>
       ) : (
-        <p className="text-[11px] uppercase tracking-[0.16em]" style={{ color: s.soft, fontFamily: CAPS }}>Vous êtes invités {heading.to}</p>
+        <p className="text-[11px] uppercase tracking-[0.16em]" style={{ color: s.soft, fontFamily: CAPS }}>{t('Vous êtes invités')} {heading.to}</p>
       )}
       <p className="text-[11px] font-extrabold uppercase tracking-[0.26em]" style={{ color: s.kicker }}>{heading.title}</p>
       <p className="break-words text-[2.3rem] leading-[1.05]" style={{ color: s.name ?? primary }}>
-        <span style={nameFontStyle(m.names_font && m.names_font !== 'classique' ? m.names_font : 'pinyon_script')}>{couple || 'Les mariés'}</span>
+        <span style={nameFontStyle(m.names_font && m.names_font !== 'classique' ? m.names_font : 'pinyon_script')}>{couple || t('Les mariés')}</span>
       </p>
       {(when.date || when.hour) && <p className="font-display text-[17px]" style={{ color: s.ink }}>{[when.date, when.hour].filter(Boolean).join(' · ')}</p>}
       {when.location && <p className="text-[13px]" style={{ color: s.soft }}>{when.location}</p>}
@@ -85,7 +87,7 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
       <button type="button" onClick={leave}
         className="mt-1 min-h-[48px] w-full rounded-2xl text-sm font-extrabold transition-transform active:scale-[.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2"
         style={{ background: ctaBg, color: s.ctaInk, outlineColor: s.kicker }}>
-        Voir l’invitation
+        {t('Voir l’invitation')}
       </button>
     </>
   );
@@ -93,7 +95,7 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
   return (
     <motion.div
       role="dialog"
-      aria-label={`Invitation de ${couple}`}
+      aria-label={t('Invitation de {couple}', { couple })}
       className="fixed inset-0 z-[60] overflow-hidden"
       style={{ background: style === 'village' ? 'linear-gradient(#f39a3d 0%, #f6c46b 30%, #f9dfa2 46%)' : undefined }}
       initial={{ opacity: 1 }}
@@ -110,7 +112,7 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
       {guestName && (
         <p className="absolute inset-x-0 top-[max(1.25rem,env(safe-area-inset-top))] z-[4] px-6 text-center">
           <span className="inline-block rounded-full px-4 py-1.5 text-[12px] font-bold shadow" style={{ background: 'rgba(0,0,0,.55)', color: '#fff' }}>
-            Une invitation pour {guestName}
+            {t('Une invitation pour {name}', { name: guestName })}
           </span>
         </p>
       )}
@@ -127,7 +129,7 @@ export default function AfricanIntro({ style, m, flags, guestName, onOpen, onDon
               transition={{ duration: reduce ? 0 : 1.4, ease }}
             />
           ))}
-          <motion.button type="button" onClick={openPagne} aria-label="Ouvrir le pagne"
+          <motion.button type="button" onClick={openPagne} aria-label={t('Ouvrir le pagne')}
             className="absolute left-1/2 top-[44%] z-[4] grid -translate-x-1/2 -translate-y-1/2 place-items-center gap-3 text-center"
             initial={false} animate={{ opacity: opened ? 0 : 1, scale: opened ? 0.8 : 1 }} transition={{ duration: 0.45 }}
             style={{ pointerEvents: opened ? 'none' : 'auto' }}>
