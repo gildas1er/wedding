@@ -30,6 +30,8 @@ import GuestTicketCard from '../../../components/rsvp/GuestTicketCard';
 import { coupleInitials, resolveTemplate } from '../../../lib/invitation-templates';
 import posthog from 'posthog-js';
 
+const INACTIVE_ANSWER_MSG = "Votre réponse n'a pas pu être enregistrée : cette invitation n'est plus active. Rapprochez-vous des mariés si besoin.";
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export default function PublicRSVP() {
@@ -73,6 +75,10 @@ function RSVPContent() {
   const [guestName, setGuestName] = useState('');
   // Réponse déjà enregistrée : un invité confirmé retrouve son billet en rouvrant son lien
   const [savedStatus, setSavedStatus] = useState<string | null>(null);
+  // Lien personnel dont la fiche a été supprimée par les mariés : l'invitation n'est plus active
+  const [guestRemoved, setGuestRemoved] = useState(false);
+  // Message d'erreur affiché dans la carte de réponse (remplace l'alerte du navigateur)
+  const [answerError, setAnswerError] = useState<string | null>(null);
 
   // Gestion Audio
   const [isPlaying, setIsPlaying] = useState(false);
@@ -137,6 +143,9 @@ function RSVPContent() {
             if (!isDot || !isCivil || !isChurch || !isReception) {
               setAllEventsSelected(false);
             }
+          } else if (data?.marriage && !isPreview) {
+            // Le mariage existe mais l'invité a été retiré de la liste
+            setGuestRemoved(true);
           }
         }
       } catch (e) { 
@@ -145,7 +154,7 @@ function RSVPContent() {
       setLoading(false);
     };
     fetchData();
-  }, [id, guestId, isDemo, searchParams]);
+  }, [id, guestId, isDemo, isPreview, searchParams]);
 
   // Déclencher la pluie de confettis lors d'une confirmation
   const triggerConfetti = () => {
@@ -264,7 +273,7 @@ function RSVPContent() {
   const sendAnswer = async (values: typeof form): Promise<string | null> => {
     if (!values.status) return 'Réponse manquante.';
     if (isPreview) { setSubmitted(true); return null; }
-    if (!guestId) return 'invitation introuvable.';
+    if (!guestId) return INACTIVE_ANSWER_MSG;
 
     setSending(true);
 
@@ -284,7 +293,12 @@ function RSVPContent() {
     }
     setSending(false);
 
-    if (error || !updated) return error?.message ?? 'invitation introuvable.';
+    if (error) {
+      console.error('Erreur submit_rsvp:', error);
+      return "Votre réponse n'a pas pu être envoyée. Vérifiez votre connexion et réessayez.";
+    }
+    // Aucune fiche mise à jour : l'invité a été retiré entre-temps par les mariés
+    if (!updated) return INACTIVE_ANSWER_MSG;
     posthog.capture('rsvp_submitted', {
       response_status: values.status,
       attending_dot: flags.dot && values.attending_dot,
@@ -301,8 +315,9 @@ function RSVPContent() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.status) return;
+    setAnswerError(null);
     const failure = await sendAnswer(form);
-    if (failure) alert("Erreur lors de l'enregistrement : " + failure);
+    if (failure) setAnswerError(failure);
   };
 
   // Réponse donnée depuis « L'Avant-première » : on garde le formulaire de la page à jour
@@ -328,6 +343,33 @@ function RSVPContent() {
       </div>
     </div>
   );
+
+  // Invité retiré par les mariés : ni faire-part ni formulaire, un message sobre aux couleurs du mariage
+  if (guestRemoved) {
+    const couple = [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ');
+    return (
+      <div className="min-h-screen bg-rose-50 flex items-center justify-center px-6 py-16" style={rsvpThemeStyle(m.primary_color, m.accent_color)}>
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md bg-ivory rounded-[1.75rem] border border-slate-200/70 p-8 sm:p-10 text-center shadow-sm"
+        >
+          <div className="mx-auto mb-6 flex h-14 w-14 items-center justify-center rounded-full" style={{ backgroundColor: 'color-mix(in srgb, var(--wed-primary) 12%, transparent)', color: 'var(--wed-primary)' }}>
+            <Heart className="h-6 w-6" />
+          </div>
+          {couple && <p className="eyebrow mb-2">Mariage de {couple}</p>}
+          <h1 className="font-display text-2xl text-ink">Cette invitation n&apos;est plus active</h1>
+          <p className="mt-4 text-sm leading-relaxed text-slate-600">
+            Le lien que vous avez ouvert ne correspond plus à une invitation en cours pour le mariage{couple ? <> de {couple}</> : ' des mariés'}.
+          </p>
+          <p className="mt-3 text-sm leading-relaxed text-slate-600">
+            Si vous pensez qu&apos;il s&apos;agit d&apos;une erreur, nous vous invitons à vous rapprocher directement des mariés ou de la personne qui vous a transmis ce lien.
+          </p>
+        </motion.div>
+      </div>
+    );
+  }
 
 
   return (
@@ -646,6 +688,12 @@ function RSVPContent() {
                     </motion.div>
                   )}
                 </AnimatePresence>
+
+ {answerError && (
+                  <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-center text-sm text-rose-700">
+                    {answerError}
+                  </p>
+                )}
 
                 <AnimatePresence>
                   {userInteracted && form.status !== '' && (
