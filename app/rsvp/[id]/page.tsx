@@ -29,6 +29,8 @@ import AfterWeddingPromo from '../../../components/rsvp/AfterWeddingPromo';
 import GuestTicketCard from '../../../components/rsvp/GuestTicketCard';
 import { coupleInitials, resolveTemplate } from '../../../lib/invitation-templates';
 import posthog from 'posthog-js';
+import { lastCeremonyDay } from '../../../lib/invitation-program';
+import { todayAbidjan } from '../../../lib/ticket';
 import { I18nProvider, LangSwitch, useI18n } from '../../../lib/i18n/react';
 import { isLang } from '../../../lib/i18n/core';
 import { localizeInfos, localizedInvitationText } from '../../../lib/i18n/couple-content';
@@ -225,7 +227,10 @@ function RSVPContent() {
   const music = resolveMusic(m.music_url);
   const template = resolveTemplate(m.invitation_template);
   // Mode souvenir (J+1 mois) : les réponses sont closes
-  const closed = m.space_phase === 'souvenir' && !isPreview;
+  // Réponses closes : mode souvenir, ou dès le lendemain de la dernière cérémonie (heure d'Abidjan)
+  const lastDay = lastCeremonyDay(m, flags);
+  const weddingPast = Boolean(marriage) && lastDay !== null && lastDay < todayAbidjan();
+  const closed = (m.space_phase === 'souvenir' || weddingPast) && !isPreview;
   const introKey = `${template}-${replay}`;
   const showIntro = template !== 'classique' && openedIntro !== introKey;
   // Modèles africains : la réponse, la tenue, les infos pratiques et le billet prennent les couleurs et les motifs du modèle

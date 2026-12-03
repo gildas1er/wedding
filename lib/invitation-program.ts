@@ -102,3 +102,11 @@ export function daysUntil(iso: string | null, today = new Date()) {
   const diff = Math.round((new Date(y, mo - 1, d).getTime() - start.getTime()) / 86_400_000);
   return diff >= 0 ? diff : null;
 }
+
+// Dernier jour du mariage : la plus tardive des cérémonies prévues, sinon la date du mariage (null si inconnue)
+export function lastCeremonyDay(m: MarriageLike, flags: Flags): string | null {
+  const days = programEvents(m, flags).map((e) => e.date).filter(Boolean) as string[];
+  const wedding = weddingISO(m);
+  if (wedding) days.push(wedding);
+  return days.length ? days.sort()[days.length - 1] : null;
+}
