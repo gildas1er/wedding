@@ -11,6 +11,8 @@ import { AlertTriangle, Camera, CheckCircle2, Loader2, RotateCcw, ScanLine, Sear
 import { supabase } from '../lib/supabase';
 import { usePublicMarriage } from '../../lib/use-public-marriage';
 import { formatTicketCode } from '../../lib/ticket';
+import { I18nProvider, LangSwitch, useI18n, type TFunction } from '../../lib/i18n/react';
+import { formatHourEn } from '../../lib/event-datetime';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const keyStorage = (id: string) => `ws-accueil-${id}`;
@@ -28,13 +30,21 @@ type CheckResult = {
 };
 type SearchRow = { code: string; name: string; guests_count: number; table_name: string | null; status: string | null; checked_in_at: string | null };
 
-const hour = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }).replace(':', ' h ') : '');
-const persons = (n?: number) => `${Math.max(1, n ?? 1)} personne${(n ?? 1) > 1 ? 's' : ''}`;
+const hour = (iso: string | null | undefined, lang: 'fr' | 'en') => {
+  if (!iso) return '';
+  const hhmm = new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return lang === 'en' ? formatHourEn(hhmm) : hhmm.replace(':', ' h ');
+};
+const persons = (n: number | undefined, t: TFunction) => (Math.max(1, n ?? 1) > 1 ? t('{n} personnes', { n: Math.max(1, n ?? 1) }) : t('1 personne'));
+const tableLabel = (name: string | null | undefined) => (name ? ` · Table ${name.replace(/^table\s+/i, '')}` : '');
 
 export default function AccueilPage() {
   return (
     <Suspense fallback={<div className="flex h-screen items-center justify-center bg-ivory"><Loader2 className="animate-spin text-rose-500" /></div>}>
-      <Accueil />
+      <I18nProvider>
+        <LangSwitch className="fixed right-4 top-4 z-40" />
+        <Accueil />
+      </I18nProvider>
     </Suspense>
   );
 }
@@ -46,6 +56,7 @@ function Accueil() {
   const urlKey = params.get('k');
   const urlCode = params.get('code');
   const { themeStyle } = usePublicMarriage(marriageId);
+  const { t } = useI18n();
 
   // Clé : celle du lien (enregistrée sur le téléphone), sinon celle déjà enregistrée
   const [key] = useState<string | null>(() => {
@@ -129,9 +140,9 @@ function Accueil() {
 
   if (phase !== 'staff') {
     const content = {
-      guest: { icon: Ticket, title: 'Billet à présenter à l’accueil', text: 'Ce QR code est votre billet d’entrée. Montrez-le à l’équipe d’accueil le jour du mariage : elle le scannera.' },
-      denied: { icon: ShieldAlert, title: 'Lien d’accueil non valable', text: 'Ce lien a peut-être été renouvelé par les mariés, ou l’espace n’a pas de formule payante. Demandez-leur le nouveau lien d’accueil.' },
-      error: { icon: AlertTriangle, title: 'Page introuvable', text: 'Ouvrez le lien d’accueil envoyé par les mariés.' },
+      guest: { icon: Ticket, title: t('Billet à présenter à l’accueil'), text: t('Ce QR code est votre billet d’entrée. Montrez-le à l’équipe d’accueil le jour du mariage : elle le scannera.') },
+      denied: { icon: ShieldAlert, title: t('Lien d’accueil non valable'), text: t('Ce lien a peut-être été renouvelé par les mariés, ou l’espace n’a pas de formule payante. Demandez-leur le nouveau lien d’accueil.') },
+      error: { icon: AlertTriangle, title: t('Page introuvable'), text: t('Ouvrez le lien d’accueil envoyé par les mariés.') },
     }[phase];
     return (
       <main className="flex min-h-screen items-center justify-center bg-ivory px-6" style={themeStyle}>
@@ -150,14 +161,14 @@ function Accueil() {
     <main className="min-h-screen bg-ivory pb-16" style={themeStyle}>
       <div className="mx-auto max-w-md px-4 pt-6">
         <header>
-          <p className="eyebrow">Accueil des invités</p>
-          <h1 className="mt-1 font-display text-3xl text-ink">{couple || 'Mariage'}</h1>
+          <p className="eyebrow">{t('Accueil des invités')}</p>
+          <h1 className="mt-1 font-display text-3xl text-ink">{couple || t('Mariage')}</h1>
         </header>
 
         <section className="mt-5 rounded-[1.5rem] bg-white p-5 ring-1 ring-slate-200/80" aria-live="polite">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Users className="h-4 w-4 text-rose-500" /> Arrivés</p>
-            <p className="font-display text-2xl text-ink tabular-nums">{stats.arrived}<span className="text-base text-slate-400"> / {stats.expected} personnes</span></p>
+            <p className="flex items-center gap-2 text-sm font-semibold text-slate-600"><Users className="h-4 w-4 text-rose-500" /> {t('Arrivés')}</p>
+            <p className="font-display text-2xl text-ink tabular-nums">{stats.arrived}<span className="text-base text-slate-400"> / {t('{n} personnes', { n: stats.expected })}</span></p>
           </div>
           <div className="mt-3 h-2 overflow-hidden rounded-full bg-slate-100">
             <div className="h-full rounded-full bg-rose-500 transition-all duration-500" style={{ width: `${ratio * 100}%` }} />
@@ -170,7 +181,7 @@ function Accueil() {
           className="mt-5 flex w-full items-center justify-center gap-3 rounded-[1.5rem] py-6 text-lg font-semibold shadow-lg active:scale-[0.99]"
           style={{ backgroundColor: 'var(--wed-primary)', color: 'var(--wed-on-primary)' }}
         >
-          <ScanLine className="h-6 w-6" /> Scanner un billet
+          <ScanLine className="h-6 w-6" /> {t('Scanner un billet')}
         </button>
 
         <CodeForm onSubmit={(c) => check(c)} disabled={working} />
@@ -199,14 +210,15 @@ function Accueil() {
 
 /* ── Numéro tapé à la main ── */
 function CodeForm({ onSubmit, disabled }: { onSubmit: (code: string) => void; disabled: boolean }) {
+  const { t } = useI18n();
   const [code, setCode] = useState('');
   return (
     <form
       onSubmit={(e) => { e.preventDefault(); if (code.trim()) { onSubmit(code); setCode(''); } }}
       className="mt-5 rounded-[1.5rem] bg-white p-5 ring-1 ring-slate-200/80"
     >
-      <label htmlFor="ticket-code" className="text-sm font-semibold text-ink">Numéro du billet</label>
-      <p className="text-xs text-slate-500">Écrit en bas du billet, par exemple 4K7Q-2C9M.</p>
+      <label htmlFor="ticket-code" className="text-sm font-semibold text-ink">{t('Numéro du billet')}</label>
+      <p className="text-xs text-slate-500">{t('Écrit en bas du billet, par exemple 4K7Q-2C9M.')}</p>
       <div className="mt-3 flex gap-2">
         <input
           id="ticket-code"
@@ -219,7 +231,7 @@ function CodeForm({ onSubmit, disabled }: { onSubmit: (code: string) => void; di
           placeholder="XXXX-XXXX"
           className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-ivory px-3 py-3 font-mono text-base tracking-widest outline-none focus:border-rose-400"
         />
-        <button type="submit" disabled={disabled || !code.trim()} className="rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40">Valider</button>
+        <button type="submit" disabled={disabled || !code.trim()} className="rounded-xl bg-ink px-4 text-sm font-semibold text-white disabled:opacity-40">{t('Valider')}</button>
       </div>
     </form>
   );
@@ -227,6 +239,7 @@ function CodeForm({ onSubmit, disabled }: { onSubmit: (code: string) => void; di
 
 /* ── Recherche par nom (invité sans billet) ── */
 function NameSearch({ marriageId, accessKey, onCheck, refreshKey }: { marriageId: string; accessKey: string; onCheck: (code: string) => void; refreshKey: number }) {
+  const { t, lang } = useI18n();
   const [query, setQuery] = useState('');
   const [rows, setRows] = useState<SearchRow[]>([]);
   const [loading, setLoading] = useState(false);
@@ -248,15 +261,15 @@ function NameSearch({ marriageId, accessKey, onCheck, refreshKey }: { marriageId
 
   return (
     <section className="mt-5 rounded-[1.5rem] bg-white p-5 ring-1 ring-slate-200/80">
-      <label htmlFor="guest-search" className="text-sm font-semibold text-ink">Pas de billet ?</label>
-      <p className="text-xs text-slate-500">Cherchez l&apos;invité par son nom.</p>
+      <label htmlFor="guest-search" className="text-sm font-semibold text-ink">{t('Pas de billet ?')}</label>
+      <p className="text-xs text-slate-500">{t('Cherchez l’invité par son nom.')}</p>
       <div className="relative mt-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <input
           id="guest-search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Nom de l'invité"
+          placeholder={t('Nom de l’invité')}
           autoComplete="off"
           className="w-full rounded-xl border border-slate-200 bg-ivory py-3 pl-9 pr-9 text-base outline-none focus:border-rose-400"
         />
@@ -269,18 +282,18 @@ function NameSearch({ marriageId, accessKey, onCheck, refreshKey }: { marriageId
               <div className="min-w-0">
                 <p className="truncate font-semibold text-ink">{r.name}</p>
                 <p className="text-xs text-slate-500">
-                  {persons(r.guests_count)}{r.table_name ? ` · Table ${r.table_name.replace(/^table\s+/i, '')}` : ''}
-                  {r.status !== 'confirmé' && <span className="text-amber-700"> · {r.status === 'décliné' ? 'a décliné' : 'sans réponse'}</span>}
+                  {persons(r.guests_count, t)}{tableLabel(r.table_name)}
+                  {r.status !== 'confirmé' && <span className="text-amber-700"> · {r.status === 'décliné' ? t('a décliné') : t('sans réponse')}</span>}
                 </p>
               </div>
               {r.checked_in_at
-                ? <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">Entré à {hour(r.checked_in_at)}</span>
-                : <button type="button" onClick={() => onCheck(r.code)} className="shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white">Faire entrer</button>}
+                ? <span className="shrink-0 rounded-full bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700">{t('Entré à {hour}', { hour: hour(r.checked_in_at, lang) })}</span>
+                : <button type="button" onClick={() => onCheck(r.code)} className="shrink-0 rounded-full bg-ink px-4 py-2 text-xs font-semibold text-white">{t('Faire entrer')}</button>}
             </li>
           ))}
         </ul>
       )}
-      {searching && !loading && shown.length === 0 &&<p className="mt-3 text-sm text-slate-500">Aucun invité à ce nom.</p>}
+      {searching && !loading && shown.length === 0 &&<p className="mt-3 text-sm text-slate-500">{t('Aucun invité à ce nom.')}</p>}
     </section>
   );
 }
@@ -289,6 +302,7 @@ function NameSearch({ marriageId, accessKey, onCheck, refreshKey }: { marriageId
 type Detector = { detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 
 function Scanner({ onResult, onClose }: { onResult: (text: string) => void; onClose: () => void }) {
+  const { t } = useI18n();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -301,7 +315,7 @@ function Scanner({ onResult, onClose }: { onResult: (text: string) => void; onCl
       try {
         stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } }, audio: false });
       } catch {
-        setError("La caméra n'est pas disponible. Autorisez-la dans les réglages du navigateur, ou tapez le numéro du billet.");
+        setError('La caméra n’est pas disponible. Autorisez-la dans les réglages du navigateur, ou tapez le numéro du billet.'); // traduit à l'affichage
         return;
       }
       if (stopped) { stream.getTracks().forEach((t) => t.stop()); return; }
@@ -350,15 +364,15 @@ function Scanner({ onResult, onClose }: { onResult: (text: string) => void; onCl
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="fixed inset-0 z-50 flex flex-col bg-black">
       <div className="flex items-center justify-between px-4 pb-3 pt-[max(1rem,env(safe-area-inset-top))] text-white">
-        <p className="flex items-center gap-2 text-sm font-semibold"><Camera className="h-4 w-4" /> Visez le QR code du billet</p>
-        <button type="button" onClick={onClose} aria-label="Fermer la caméra" className="grid h-10 w-10 place-items-center rounded-full bg-white/15"><X className="h-5 w-5" /></button>
+        <p className="flex items-center gap-2 text-sm font-semibold"><Camera className="h-4 w-4" /> {t('Visez le QR code du billet')}</p>
+        <button type="button" onClick={onClose} aria-label={t('Fermer la caméra')} className="grid h-10 w-10 place-items-center rounded-full bg-white/15"><X className="h-5 w-5" /></button>
       </div>
       <div className="relative flex-1 overflow-hidden">
         <video ref={videoRef} playsInline muted className="h-full w-full object-cover" />
         <div className="pointer-events-none absolute inset-0 grid place-items-center">
           <div className="aspect-square w-[70%] max-w-[320px] rounded-3xl border-4 border-white/90 shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
         </div>
-        {error && <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-white p-5 text-center text-sm text-ink">{error}</p>}
+        {error && <p className="absolute inset-x-6 top-1/2 -translate-y-1/2 rounded-2xl bg-white p-5 text-center text-sm text-ink">{t(error)}</p>}
       </div>
     </motion.div>
   );
@@ -368,15 +382,16 @@ function Scanner({ onResult, onClose }: { onResult: (text: string) => void; onCl
 function ResultSheet({ result, working, onNext, onClose, onUndo, onForce }: {
   result: CheckResult | null; working: boolean; onNext: () => void; onClose: () => void; onUndo: (code: string) => void; onForce: (code: string) => void;
 }) {
+  const { t, lang } = useI18n();
   const r = result;
   const look = !r ? null : {
-    ok: { bg: 'bg-emerald-600', icon: CheckCircle2, title: 'Bienvenue !', text: 'Entrée enregistrée. Vérifiez que le nom est bien celui de la personne.' },
-    already: { bg: 'bg-amber-500', icon: AlertTriangle, title: 'Déjà entré', text: `Ce billet a été scanné à ${hour(r.checked_in_at)}.` },
-    not_confirmed: { bg: 'bg-amber-500', icon: AlertTriangle, title: 'Présence non confirmée', text: r.status === 'décliné' ? 'Cet invité avait répondu qu’il ne viendrait pas.' : 'Cet invité n’a pas confirmé sa présence.' },
-    undone: { bg: 'bg-slate-700', icon: RotateCcw, title: 'Entrée annulée', text: 'Le billet peut être scanné de nouveau.' },
-    unknown: { bg: 'bg-red-600', icon: XCircle, title: 'Billet inconnu', text: 'Ce numéro ne correspond à aucun invité de ce mariage.' },
-    other_wedding: { bg: 'bg-red-600', icon: XCircle, title: 'Autre mariage', text: 'Ce billet est celui d’un autre mariage.' },
-    denied: { bg: 'bg-red-600', icon: ShieldAlert, title: 'Accès refusé', text: 'Trop d’essais, ou lien d’accueil renouvelé. Patientez quelques minutes ou demandez le nouveau lien aux mariés.' },
+    ok: { bg: 'bg-emerald-600', icon: CheckCircle2, title: t('Bienvenue !'), text: t('Entrée enregistrée. Vérifiez que le nom est bien celui de la personne.') },
+    already: { bg: 'bg-amber-500', icon: AlertTriangle, title: t('Déjà entré'), text: t('Ce billet a été scanné à {hour}.', { hour: hour(r.checked_in_at, lang) }) },
+    not_confirmed: { bg: 'bg-amber-500', icon: AlertTriangle, title: t('Présence non confirmée'), text: r.status === 'décliné' ? t('Cet invité avait répondu qu’il ne viendrait pas.') : t('Cet invité n’a pas confirmé sa présence.') },
+    undone: { bg: 'bg-slate-700', icon: RotateCcw, title: t('Entrée annulée'), text: t('Le billet peut être scanné de nouveau.') },
+    unknown: { bg: 'bg-red-600', icon: XCircle, title: t('Billet inconnu'), text: t('Ce numéro ne correspond à aucun invité de ce mariage.') },
+    other_wedding: { bg: 'bg-red-600', icon: XCircle, title: t('Autre mariage'), text: t('Ce billet est celui d’un autre mariage.') },
+    denied: { bg: 'bg-red-600', icon: ShieldAlert, title: t('Accès refusé'), text: t('Trop d’essais, ou lien d’accueil renouvelé. Patientez quelques minutes ou demandez le nouveau lien aux mariés.') },
   }[r.result];
 
   return (
@@ -395,7 +410,7 @@ function ResultSheet({ result, working, onNext, onClose, onUndo, onForce }: {
             {r.name && <p className="mt-6 font-display text-4xl leading-tight">{r.name}</p>}
             {r.name && (
               <p className="mt-3 text-xl font-semibold opacity-95">
-                {persons(r.guests_count)}{r.table_name ? ` · Table ${r.table_name.replace(/^table\s+/i, '')}` : ''}
+                {persons(r.guests_count, t)}{tableLabel(r.table_name)}
               </p>
             )}
             <p className="mt-4 text-base opacity-90">{look.text}</p>
@@ -403,16 +418,16 @@ function ResultSheet({ result, working, onNext, onClose, onUndo, onForce }: {
           </div>
           <div className="grid gap-3 px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
             {r.result === 'not_confirmed' && r.code && (
-              <button type="button" onClick={() => onForce(r.code!)} className="rounded-2xl bg-white/20 py-4 text-base font-semibold">Faire entrer quand même</button>
+              <button type="button" onClick={() => onForce(r.code!)} className="rounded-2xl bg-white/20 py-4 text-base font-semibold">{t('Faire entrer quand même')}</button>
             )}
             <button type="button" onClick={onNext} className="flex items-center justify-center gap-2 rounded-2xl bg-white py-4 text-base font-semibold text-ink">
-              <ScanLine className="h-5 w-5" /> Billet suivant
+              <ScanLine className="h-5 w-5" /> {t('Billet suivant')}
             </button>
             <div className="flex justify-center gap-6 text-sm font-semibold opacity-90">
               {(r.result === 'ok' || r.result === 'already') && r.code && (
-                <button type="button" onClick={() => onUndo(r.code!)} className="underline underline-offset-4">Annuler cette entrée</button>
+                <button type="button" onClick={() => onUndo(r.code!)} className="underline underline-offset-4">{t('Annuler cette entrée')}</button>
               )}
-              <button type="button" onClick={onClose} className="underline underline-offset-4">Fermer</button>
+              <button type="button" onClick={onClose} className="underline underline-offset-4">{t('Fermer')}</button>
             </div>
           </div>
         </>

@@ -6,11 +6,13 @@ import React, { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { CalendarClock, Download, FileText, Loader2, Ticket } from 'lucide-react';
 import posthog from 'posthog-js';
+import { useI18n } from '../../lib/i18n/react';
 import { supabase } from '../../app/lib/supabase';
 import type { AfricanTheme } from '../../lib/african-invitation';
 import { canvasToBlob, canvasToPdf, drawTicket, formatDayFr, saveFile, ticketFilename, ticketUrl, type GuestTicket, type TicketMarriage } from '../../lib/ticket';
 
 export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: TicketMarriage; marriageId: string; guestId: string; theme?: AfricanTheme | null }) {
+  const { t: tr, lang } = useI18n();
   const t = theme ?? null;
   const box = t ? { background: t.paper, borderColor: t.line } : undefined;
   const badge = t ? { background: t.check, color: t.accent } : undefined;
@@ -28,7 +30,7 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
       if (data.available_from) { setAvailableFrom(String(data.available_from)); return; }
       if (!data.code) return;
       const t = data as GuestTicket;
-      const c = await drawTicket(m, t, ticketUrl(window.location.origin, marriageId, t.code));
+      const c = await drawTicket(m, t, ticketUrl(window.location.origin, marriageId, t.code), lang);
       if (cancelled) return;
       setTicket(t);
       setCanvas(c);
@@ -37,7 +39,7 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
     return () => { cancelled = true; };
     // Le billet est dessiné une fois, avec la fiche telle qu'enregistrée
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [marriageId, guestId]);
+  }, [marriageId, guestId, lang]);
 
   if (availableFrom) {
     return (
@@ -51,9 +53,9 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
         <div className="flex items-start gap-3">
           <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600" style={badge}><CalendarClock className="h-5 w-5" strokeWidth={1.7} /></span>
           <div className="min-w-0">
-            <p className="font-display text-lg leading-tight text-ink">Votre billet d&apos;entrée arrive bientôt</p>
+            <p className="font-display text-lg leading-tight text-ink">{tr('Votre billet d’entrée arrive bientôt')}</p>
             <p className="mt-1 text-sm text-slate-500">
-              Il sera disponible ici à partir du <strong className="font-semibold text-ink">{formatDayFr(availableFrom)}</strong>. Gardez ce lien et rouvrez-le ce jour-là pour l&apos;enregistrer.
+              {tr('Il sera disponible ici à partir du')} <strong className="font-semibold text-ink">{formatDayFr(availableFrom, lang)}</strong>. {tr('Gardez ce lien et rouvrez-le ce jour-là pour l’enregistrer.')}
             </p>
           </div>
         </div>
@@ -85,12 +87,12 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
       <div className="flex items-center gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-rose-50 text-rose-600" style={badge}><Ticket className="h-5 w-5" strokeWidth={1.7} /></span>
         <div className="min-w-0">
-          <p className="font-display text-lg leading-tight text-ink">Votre billet d&apos;entrée</p>
-          <p className="text-xs text-slate-500">Il est à votre nom et ne sert qu&apos;une fois : gardez-le pour vous.</p>
+          <p className="font-display text-lg leading-tight text-ink">{tr('Votre billet d’entrée')}</p>
+          <p className="text-xs text-slate-500">{tr('Il est à votre nom et ne sert qu’une fois : gardez-le pour vous.')}</p>
         </div>
       </div>
 
-      <img src={preview} alt={`Billet d'entrée de ${ticket.name}`} className="mx-auto mt-4 w-full max-w-[240px] rounded-2xl shadow-lg ring-1 ring-slate-200/70" />
+      <img src={preview} alt={tr('Billet d’entrée de {name}', { name: ticket.name })} className="mx-auto mt-4 w-full max-w-[240px] rounded-2xl shadow-lg ring-1 ring-slate-200/70" />
 
       <div className="mt-4 grid grid-cols-2 gap-2">
         <button
@@ -100,7 +102,7 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
           className="inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-3 text-sm font-semibold disabled:opacity-60"
           style={t ? { backgroundColor: t.strong, color: t.onStrong } : { backgroundColor: 'var(--wed-primary)', color: 'var(--wed-on-primary)' }}
         >
-          {busy === 'png' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Image
+          {busy === 'png' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} {tr('Image')}
         </button>
         <button
           type="button"
@@ -113,7 +115,7 @@ export default function GuestTicketCard({ m, marriageId, guestId, theme }: { m: 
         </button>
       </div>
       <p className="mt-3 text-center text-[11px] leading-relaxed text-slate-400">
-        Gardez l&apos;image dans vos photos : le QR code sera scanné à l&apos;entrée. Vous le retrouvez à tout moment en rouvrant votre invitation.
+        {tr('Gardez l’image dans vos photos : le QR code sera scanné à l’entrée. Vous le retrouvez à tout moment en rouvrant votre invitation.')}
       </p>
     </motion.div>
   );

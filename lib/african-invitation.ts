@@ -14,7 +14,17 @@ export const DRESS_CODES = [
 ] as const;
 export type DressCode = (typeof DRESS_CODES)[number]['id'];
 export const resolveDressCode = (v: unknown): DressCode | null => DRESS_CODES.find((d) => d.id === v)?.id ?? null;
-export const dressTag = (v: unknown) => DRESS_CODES.find((d) => d.id === v)?.tag ?? null;
+export const dressTag = (v: unknown, lang: 'fr' | 'en' = 'fr') => {
+  const d = DRESS_CODES.find((x) => x.id === v);
+  return d ? (lang === 'en' ? DRESS_EN[d.id].tag : d.tag) : null;
+};
+
+// Libellés anglais de la tenue (pages des invités)
+export const DRESS_EN: Record<DressCode, { heading: string; tag: string }> = {
+  pagne: { heading: 'The ceremony fabric', tag: 'Dress: the ceremony fabric (pagne)' },
+  traditionnel: { heading: 'Traditional attire', tag: 'Traditional attire requested' },
+  couleurs: { heading: 'The colours of the day', tag: 'Dress in the colours of the day' },
+};
 
 export const MAX_DRESS_COLORS = 4;
 const HEX = /^#[0-9a-f]{6}$/i;
@@ -54,10 +64,12 @@ export function preparePagneForSave(p: CeremonyPagne): { value: CeremonyPagne | 
 }
 
 // Lien WhatsApp pour commander le pagne, avec un message prêt à envoyer
-export function pagneOrderLink(p: CeremonyPagne, couple: string, guestName?: string) {
+export function pagneOrderLink(p: CeremonyPagne, couple: string, guestName?: string, lang: 'fr' | 'en' = 'fr') {
   const digits = p.seller_phone.replace(/\D/g, '');
   if (!digits) return null;
-  const text = `Bonjour${p.seller_name ? ` ${p.seller_name}` : ''}, ${guestName ? `c’est ${guestName}. ` : ''}Je souhaite commander le pagne${p.label ? ` « ${p.label} »` : ''} pour le mariage de ${couple}.`;
+  const text = lang === 'en'
+    ? `Hello${p.seller_name ? ` ${p.seller_name}` : ''}, ${guestName ? `this is ${guestName}. ` : ''}I would like to order the fabric${p.label ? ` “${p.label}”` : ''} for ${couple}’s wedding.`
+    : `Bonjour${p.seller_name ? ` ${p.seller_name}` : ''}, ${guestName ? `c’est ${guestName}. ` : ''}Je souhaite commander le pagne${p.label ? ` « ${p.label} »` : ''} pour le mariage de ${couple}.`;
   return `https://api.whatsapp.com/send?phone=${digits}&text=${encodeURIComponent(text)}`;
 }
 
@@ -66,14 +78,20 @@ export const formatPrice = (n: number) => `${n.toLocaleString('fr-FR').replace(/
 type Flags = { dot: boolean; civil: boolean; religious: boolean; reception: boolean };
 
 // Titre : « Cérémonie de dot » quand c'est la seule cérémonie prévue, sinon « Mariage »
-export function invitationHeading(flags: Flags) {
+export function invitationHeading(flags: Flags, lang: 'fr' | 'en' = 'fr') {
   const dotOnly = flags.dot && !flags.civil && !flags.religious && !flags.reception;
+  if (lang === 'en') return dotOnly ? { title: 'Dowry ceremony', to: 'to the' } : { title: 'Wedding', to: 'to the' };
   return dotOnly ? { title: 'Cérémonie de dot', to: 'à la' } : { title: 'Mariage', to: 'au' };
 }
 
 // « Les familles Kouassi & Yao ont la joie de vous convier » (une seule famille : « La famille … a la joie »)
-export function familiesPhrase(f1?: string | null, f2?: string | null) {
+export function familiesPhrase(f1?: string | null, f2?: string | null, lang: 'fr' | 'en' = 'fr') {
   const names = [f1, f2].map((f) => f?.trim()).filter(Boolean) as string[];
+  if (lang === 'en') {
+    if (names.length === 2) return { lead: 'The', names: `${names.join(' & ')} families`, verb: 'are delighted to invite you' };
+    if (names.length === 1) return { lead: 'The', names: `${names[0]} family`, verb: 'is delighted to invite you' };
+    return null;
+  }
   if (names.length === 2) return { lead: 'Les familles', names: names.join(' & '), verb: 'ont la joie de vous convier' };
   if (names.length === 1) return { lead: 'La famille', names: names[0], verb: 'a la joie de vous convier' };
   return null;
@@ -88,15 +106,15 @@ export type InvitationLike = {
 };
 const text = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null);
 // Date, heure et lieu mis en avant : ceux de la dot si elle est seule, sinon ceux de la première cérémonie prévue
-export function mainEvent(m: InvitationLike, flags: Flags) {
+export function mainEvent(m: InvitationLike, flags: Flags, lang: 'fr' | 'en' = 'fr') {
   const order: [boolean, string][] = [[flags.dot, 'dot'], [flags.civil, 'mairie'], [flags.religious, 'religious'], [flags.reception, 'reception']];
   const first = order.find(([on]) => on)?.[1];
   const wedding = m.wedding_date instanceof Date ? m.wedding_date.toISOString() : text(m.wedding_date);
   const date = (first && text(m[`${first}_date`])) || (wedding ? wedding.slice(0, 10) : null);
   const hour = first ? text(m[`${first}_hour`]) : null;
   return {
-    date: date ? formatDateFr(date) : null,
-    hour: hour ? formatHourFr(hour) || null : null,
+    date: date ? formatDateFr(date, { lang }) : null,
+    hour: hour ? formatHourFr(hour, lang) || null : null,
     location: first ? text(m[`${first}_location`]) : null,
   };
 }

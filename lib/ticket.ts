@@ -68,7 +68,7 @@ export function ticketAvailableFrom(m: TicketMarriage & { ticket_release?: Text 
 export const todayAbidjan = () => new Date().toISOString().slice(0, 10);
 
 // « mercredi 26 août »
-export const formatDayFr = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+export const formatDayFr = (iso: string, lang: 'fr' | 'en' = 'fr') => new Date(`${iso}T12:00:00`).toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
 /* ── Couleurs ── */
 export function mix(a: string, b: string, t: number) {
@@ -80,19 +80,20 @@ export function mix(a: string, b: string, t: number) {
 /* ── Cérémonies confirmées par l'invité ── */
 type TicketLine = { hour: string; day: string | null; title: string; place: string };
 
-function ticketLines(m: TicketMarriage, t: GuestTicket): TicketLine[] {
+function ticketLines(m: TicketMarriage, t: GuestTicket, lang: 'fr' | 'en' = 'fr'): TicketLine[] {
+  const en = lang === 'en';
   const flags = ceremonyFlags(m);
   const wedding = toISODate(m.wedding_date);
   const day = (value: string | null | undefined) => {
     const iso = toISODate(value);
     if (!iso || iso === wedding) return null;
-    return new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
+    return new Date(`${iso}T12:00:00`).toLocaleDateString(en ? 'en-US' : 'fr-FR', { weekday: 'short', day: 'numeric', month: 'short' });
   };
   const rows: (TicketLine | false)[] = [
-    flags.dot && t.attending_dot && { hour: formatHourFr(m.dot_hour), day: day(m.dot_date), title: 'Dot', place: m.dot_location ?? '' },
-    flags.civil && t.attending_civil && { hour: formatHourFr(m.mairie_hour), day: day(m.mairie_date), title: 'Mairie', place: m.mairie_location ?? '' },
-    flags.religious && t.attending_church && { hour: formatHourFr(m.religious_hour), day: day(m.religious_date), title: 'Cérémonie religieuse', place: m.religious_location ?? '' },
-    flags.reception && t.attending_reception && { hour: formatHourFr(m.reception_hour), day: day(m.reception_date), title: 'Réception', place: m.reception_location ?? '' },
+    flags.dot && t.attending_dot && { hour: formatHourFr(m.dot_hour, lang), day: day(m.dot_date), title: en ? 'Dowry ceremony' : 'Dot', place: m.dot_location ?? '' },
+    flags.civil && t.attending_civil && { hour: formatHourFr(m.mairie_hour, lang), day: day(m.mairie_date), title: en ? 'Civil ceremony' : 'Mairie', place: m.mairie_location ?? '' },
+    flags.religious && t.attending_church && { hour: formatHourFr(m.religious_hour, lang), day: day(m.religious_date), title: en ? 'Religious ceremony' : 'Cérémonie religieuse', place: m.religious_location ?? '' },
+    flags.reception && t.attending_reception && { hour: formatHourFr(m.reception_hour, lang), day: day(m.reception_date), title: en ? 'Reception' : 'Réception', place: m.reception_location ?? '' },
   ];
   return rows.filter((r): r is TicketLine => Boolean(r));
 }
@@ -153,7 +154,8 @@ export function spaced(ctx: CanvasRenderingContext2D, text: string, x: number, y
   ctx.textAlign = 'center';
 }
 
-export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: string): Promise<HTMLCanvasElement> {
+export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: string, lang: 'fr' | 'en' = 'fr'): Promise<HTMLCanvasElement> {
+  const en = lang === 'en';
   const primary = isHexColor(m.primary_color) ? m.primary_color : DEFAULT_PALETTE.primary;
   const accent = resolveAccent(primary, m.accent_color);
   const onPrimary = readableTextOn(primary);
@@ -201,7 +203,7 @@ export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: strin
   ctx.fillText(coupleInitials(m.partner_1_name, m.partner_2_name).join('·') || '♥', W / 2, 190);
 
   ctx.font = `700 28px ${body}`;
-  spaced(ctx, 'PASS INVITÉ', W / 2, 322, 9);
+  spaced(ctx, en ? 'GUEST PASS' : 'PASS INVITÉ', W / 2, 322, 9);
 
   // Prénoms des mariés
   const couple = [m.partner_1_name, m.partner_2_name].filter(Boolean).join(' & ');
@@ -211,7 +213,7 @@ export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: strin
 
   const weddingIso = toISODate(m.wedding_date);
   if (weddingIso) {
-    const label = new Date(`${weddingIso}T12:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+    const label = new Date(`${weddingIso}T12:00:00`).toLocaleDateString(en ? 'en-US' : 'fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
     ctx.globalAlpha = 0.85;
     ctx.font = `500 32px ${body}`;
     ctx.fillText(label.charAt(0).toUpperCase() + label.slice(1), W / 2, 530);
@@ -243,7 +245,7 @@ export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: strin
   const persons = Math.max(1, t.guests_count);
   ctx.fillStyle = primary;
   ctx.font = `700 34px ${body}`;
-  ctx.fillText(`${persons} personne${persons > 1 ? 's' : ''}`, W / 2, nameTop + (nameLines.length - 1) * 60 + 62);
+  ctx.fillText(en ? `${persons} ${persons > 1 ? 'people' : 'person'}` : `${persons} personne${persons > 1 ? 's' : ''}`, W / 2, nameTop + (nameLines.length - 1) * 60 + 62);
 
   const qrSize = 430;
   const qr = document.createElement('canvas');
@@ -251,7 +253,7 @@ export async function drawTicket(m: TicketMarriage, t: GuestTicket, qrUrl: strin
   ctx.drawImage(qr, (W - qrSize) / 2, card.y + card.h - qrSize - 40, qrSize, qrSize);
 
   // Programme de l'invité (seulement ses cérémonies)
-  const lines = ticketLines(m, t);
+  const lines = ticketLines(m, t, lang);
   const rowH = lines.length > 3 ? 112 : 124;
   let y = 1350;
   lines.forEach((l, i) => {

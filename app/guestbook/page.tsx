@@ -8,6 +8,7 @@ import { useSearchParams } from 'next/navigation';
 import imageCompression from 'browser-image-compression';
 import { Heart, Send, Sparkles, MessageSquare, Clock, User, Camera, X, Image as ImageIcon, Check, Feather } from 'lucide-react';
 import posthog from 'posthog-js';
+import { I18nProvider, LangSwitch, useI18n } from '../../lib/i18n/react';
 
 // Fonction absente : la base n'a pas encore la migration 21
 const isMissingFunction = (e: { code?: string; message?: string }) => e.code === 'PGRST202' || e.code === '42883' || /function .* does not exist|Could not find the function/i.test(e.message ?? '');
@@ -15,6 +16,7 @@ const isMissingFunction = (e: { code?: string; message?: string }) => e.code ===
 function GuestbookContent({ closed = false }: { closed?: boolean }) {
   const searchParams = useSearchParams();
   const marriageId = searchParams.get('id');
+  const { t, locale } = useI18n();
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [messages, setMessages] = useState<any[]>([]);
@@ -26,6 +28,7 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [sendError, setSendError] = useState<string | null>(null);
 
   // Charger les messages existants
   useEffect(() => {
@@ -75,6 +78,7 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
     if (!marriageId || !name.trim() || !text.trim() || submitting) return;
 
     setSubmitting(true);
+    setSendError(null);
     let uploadedImageUrl = null;
 
     try {
@@ -123,8 +127,9 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
       console.error(error);
       const msg = String((error as { message?: string })?.message ?? '');
       // Limite de messages (migration 29) : explication claire plutôt qu'une erreur générale
-      if (/GUESTBOOK_RATE/.test(msg)) alert('Beaucoup de messages ont été envoyés en peu de temps. Réessayez dans un moment.');
-      else alert("Oups, impossible d'envoyer votre message avec la photo. Réessayez !");
+      // Message affiché sous le bouton (remplace l'alerte du navigateur)
+      if (/GUESTBOOK_RATE/.test(msg)) setSendError(t('Beaucoup de messages ont été envoyés en peu de temps. Réessayez dans un moment.'));
+      else setSendError(selectedFile ? t('Votre message et sa photo n’ont pas pu être envoyés. Vérifiez votre connexion et réessayez.') : t('Votre message n’a pas pu être envoyé. Vérifiez votre connexion et réessayez.'));
     } finally {
       setSubmitting(false);
     }
@@ -135,8 +140,8 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
       <div className="h-screen flex items-center justify-center bg-ivory p-6 text-center">
         <div className="max-w-md p-8 bg-white rounded-3xl shadow-sm border border-slate-100">
           <Heart className="text-rose-400 mx-auto mb-4 animate-pulse" size={40} />
-          <h1 className="text-xl font-normal text-slate-800">Livre d'or introuvable</h1>
-          <p className="text-sm text-slate-500 mt-2">Le lien d'accès semble incomplet ou incorrect.</p>
+          <h1 className="text-xl font-normal text-slate-800">{t('Livre d’or introuvable')}</h1>
+          <p className="text-sm text-slate-500 mt-2">{t('Le lien d’accès semble incomplet ou incorrect.')}</p>
         </div>
       </div>
     );
@@ -147,22 +152,22 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
       {/* FORMULAIRE D'AJOUT (fermé en mode souvenir) */}
       {closed ? (
         <div className="rounded-3xl border border-slate-100 bg-white p-8 text-center shadow-sm">
-          <p className="font-display text-xl text-ink">Le livre d&apos;or est maintenant fermé</p>
-          <p className="mt-2 text-sm text-slate-500">Le mariage a eu lieu. Merci pour tous vos mots doux, les mariés les gardent précieusement.</p>
+          <p className="font-display text-xl text-ink">{t('Le livre d’or est maintenant fermé')}</p>
+          <p className="mt-2 text-sm text-slate-500">{t('Le mariage a eu lieu. Merci pour tous vos mots doux, les mariés les gardent précieusement.')}</p>
         </div>
       ) : (
       <div className="bg-white p-8 rounded-3xl border border-slate-100 shadow-sm relative overflow-hidden">
         <h2 className="font-sans text-sm font-black uppercase tracking-wider text-slate-400 mb-6 flex items-center gap-2">
-          <MessageSquare size={16} className="text-rose-500" /> Rédiger vos vœux
+          <MessageSquare size={16} className="text-rose-500" /> {t('Rédiger vos vœux')}
         </h2>
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> Votre Nom / Famille</label>
+            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> {t('Votre nom / famille')}</label>
             <input 
               required 
               type="text" 
-              placeholder="Ex: Famille Dupont ou Sarah & Marc" 
+              placeholder={t('Ex : Famille Dupont ou Sarah & Marc')} 
               className="w-full px-5 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:bg-white focus:border-rose-400 outline-none transition-all font-bold text-sm"
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -170,11 +175,11 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
           </div>
 
           <div className="space-y-2">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> Votre Message</label>
+            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> {t('Votre message')}</label>
             <textarea 
               required 
               rows={4}
-              placeholder="Écrivez votre message ici..." 
+              placeholder={t('Écrivez votre message ici...')} 
               className="w-full px-5 py-4 bg-slate-50 border-2 border-slate-100 rounded-2xl focus:bg-white focus:border-rose-400 outline-none transition-all font-bold text-sm resize-none"
               value={text}
               onChange={(e) => setText(e.target.value)}
@@ -183,7 +188,7 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
 
           {/* AJOUT DE PHOTO */}
           <div className="space-y-2">
-            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> Ajouter un souvenir photo (Optionnel)</label>
+            <label className="text-[11px] font-black uppercase tracking-widest text-slate-400 ml-1"> {t('Ajouter un souvenir photo (facultatif)')}</label>
             <input 
               type="file" 
               ref={fileInputRef} 
@@ -200,11 +205,11 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
                 className="w-full py-4 border-2 border-dashed border-slate-200 hover:border-rose-400 rounded-2xl flex flex-col items-center justify-center gap-2 text-slate-400 hover:text-rose-500 bg-slate-50/50 transition-all cursor-pointer"
               >
                 <Camera size={24} />
-                <span className="text-xs font-bold">Prendre une photo ou importer</span>
+                <span className="text-xs font-bold">{t('Prendre une photo ou importer')}</span>
               </button>
             ) : (
               <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-50">
-                <img src={previewUrl} alt="Aperçu" className="w-full h-48 object-cover" />
+                <img src={previewUrl} alt={t('Aperçu')} className="w-full h-48 object-cover" />
                 <button 
                   type="button" 
                   onClick={removeSelectedFile}
@@ -221,8 +226,11 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
             type="submit" 
             className="w-full py-4 bg-slate-900 hover:bg-rose-500 text-white rounded-2xl font-black shadow-lg transition-all flex items-center justify-center gap-2 text-sm disabled:opacity-50"
           >
-            {submitting ? "Envoi du message et de la photo..." : "Envoyer mon message"} <Send size={16} />
+            {submitting ? (selectedFile ? t('Envoi du message et de la photo...') : t('Envoi du message...')) : t('Envoyer mon message')} <Send size={16} />
           </button>
+          {sendError && (
+            <p role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-center text-sm text-rose-700">{sendError}</p>
+          )}
         </form>
 
         {/* Toast de succès */}
@@ -235,8 +243,8 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
               className="absolute inset-0 bg-white/95 flex flex-col items-center justify-center text-center p-6"
             >
               <div className="w-12 h-12 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 mb-3"><Check size={22} /></div>
-              <h4 className="text-md font-black text-slate-800">Merci infiniment !</h4>
-              <p className="text-xs text-slate-500 mt-1">Votre souvenir photo a bien été ajouté au livre d'or.</p>
+              <h4 className="text-md font-black text-slate-800">{t('Merci infiniment !')}</h4>
+              <p className="text-xs text-slate-500 mt-1">{t('Votre mot a bien été ajouté au livre d’or.')}</p>
             </motion.div>
           )}
         </AnimatePresence>
@@ -246,19 +254,19 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
       {/* LISTE DES MESSAGES REÇUS */}
       <div className="space-y-4">
         <h2 className="font-sans text-sm font-black uppercase tracking-wider text-slate-400 flex items-center gap-2 px-1">
-          Les mots partagés ({messages.length})
+          {t('Les mots partagés ({n})', { n: messages.length })}
         </h2>
 
         {loading ? (
           <div className="text-center py-12">
             <div className="w-6 h-6 border-2 border-rose-100 border-t-rose-500 rounded-full animate-spin mx-auto" />
-            <p className="text-xs text-slate-400 mt-2 font-bold">Lecture des messages...</p>
+            <p className="text-xs text-slate-400 mt-2 font-bold">{t('Lecture des messages...')}</p>
           </div>
         ) : messages.length === 0 ? (
           <div className="bg-white py-12 px-6 text-center rounded-3xl border border-slate-100 shadow-sm">
             <Feather className="mx-auto text-amber-500" size={28} strokeWidth={1.4} />
-            <p className="text-xs font-black text-slate-400 uppercase tracking-widest mt-3">Aucun message pour l'instant</p>
-            <p className="text-[10px] text-slate-400 font-bold mt-1">Soyez le tout premier à laisser un souvenir !</p>
+            <p className="text-xs font-black text-slate-400 uppercase tracking-widest mt-3">{t('Aucun message pour l’instant')}</p>
+            <p className="text-[10px] text-slate-400 font-bold mt-1">{t('Soyez le tout premier à laisser un souvenir !')}</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4">
@@ -274,7 +282,7 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
                   <div className="w-full h-64 overflow-hidden relative border-b border-slate-50">
                     <img 
                       src={msg.image_url} 
-                      alt={`Photo de ${msg.author_name}`} 
+                      alt={t('Photo de {name}', { name: msg.author_name })} 
                       className="w-full h-full object-cover hover:scale-105 transition-all duration-500"
                       loading="lazy"
                     />
@@ -292,7 +300,7 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
                       <User size={12} className="text-rose-400" /> {msg.author_name}
                     </span>
                     <span className="flex items-center gap-1 font-medium">
-                      <Clock size={12} /> {new Date(msg.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                      <Clock size={12} /> {new Date(msg.created_at).toLocaleDateString(locale, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
                 </div>
@@ -308,7 +316,9 @@ function GuestbookContent({ closed = false }: { closed?: boolean }) {
 export default function PublicGuestbook() {
   return (
     <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
-      <ThemedGuestbook />
+      <I18nProvider>
+        <ThemedGuestbook />
+      </I18nProvider>
     </Suspense>
   );
 }
@@ -317,22 +327,24 @@ export default function PublicGuestbook() {
 function ThemedGuestbook() {
   const marriageId = useSearchParams().get('id');
   const { marriage, coupleNames, themeStyle, revealClass } = usePublicMarriage(marriageId);
+  const { t } = useI18n();
   return (
     <div className={`min-h-screen bg-ivory text-ink pb-16 ${revealClass}`} style={themeStyle}>
+      <LangSwitch className="fixed left-4 top-4 z-50" />
       {/* HEADER */}
       <div className="bg-white border-b border-rose-100/40 text-center py-12 px-6 shadow-sm">
         <span className="text-[10px] font-black uppercase tracking-[0.25em] text-rose-500 flex items-center justify-center gap-1.5 mb-2">
-          <Sparkles size={12} className="fill-rose-100" /> Livre d'or Virtuel <Sparkles size={12} className="fill-rose-100" />
+          <Sparkles size={12} className="fill-rose-100" /> {t('Livre d’or virtuel')} <Sparkles size={12} className="fill-rose-100" />
         </span>
-        <h1 className="text-3xl font-normal tracking-tight text-slate-900">Laissez-nous un <span className="text-rose-500 italic">mot doux</span></h1>
-        <p className="text-xs text-slate-400 font-bold mt-1.5 max-w-xs mx-auto">Prenez une jolie photo et laissez-nous vos meilleurs vœux !</p>
+        <h1 className="text-3xl font-normal tracking-tight text-slate-900">{t('Laissez-nous un')} <span className="text-rose-500 italic">{t('mot doux')}</span></h1>
+        <p className="text-xs text-slate-400 font-bold mt-1.5 max-w-xs mx-auto">{t('Prenez une jolie photo et laissez-nous vos meilleurs vœux !')}</p>
         {coupleNames && <p className="mt-3 font-display text-lg text-rose-500">{coupleNames}</p>}
       </div>
 
       <Suspense fallback={
         <div className="text-center py-24">
           <div className="w-8 h-8 border-4 border-rose-100 border-t-rose-500 rounded-full animate-spin mx-auto" />
-          <p className="mt-4 font-bold text-rose-500 text-sm">Chargement du livre d'or...</p>
+          <p className="mt-4 font-bold text-rose-500 text-sm">{t('Chargement du livre d’or...')}</p>
         </div>
       }>
         <GuestbookContent closed={marriage?.space_phase === 'souvenir'} />
