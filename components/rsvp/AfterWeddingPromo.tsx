@@ -36,7 +36,9 @@ export default function AfterWeddingPromo({ couple, referralCode }: { couple: st
     code ? t('{gift} offerts avec ce lien : {link}', { gift: formatXof(REFERRAL_DISCOUNT_XOF), link: signup }) : signup,
   ].join('\n\n');
   const shareUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;
-  const contactUrl = `https://api.whatsapp.com/send?phone=${PREMIUM_CONTACT.phone.replace('+', '')}&text=${encodeURIComponent(t('Bonjour WeddingStudio, j’étais invité(e) au mariage de {couple} et je voudrais des informations pour mon mariage.', { couple: from }))}`;
+  const contactUrl = `https://api.whatsapp.com/send?phone=${PREMIUM_CONTACT.phone.replace('+', '')}&text=${encodeURIComponent(couple
+    ? t('Bonjour WeddingStudio, j’étais invité(e) au mariage de {couple} et je voudrais des informations pour mon mariage.', { couple })
+    : t('Bonjour WeddingStudio, j’étais invité(e) à un mariage organisé avec WeddingStudio et je voudrais des informations pour mon mariage.'))}`;
 
   // Certains navigateurs intégrés (WhatsApp, Facebook) refusent le presse-papiers : méthode de secours,
   // puis, si elle échoue aussi, le lien s'affiche pour être sélectionné à la main
