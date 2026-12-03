@@ -34,7 +34,7 @@ export function Petals({ color }: { color: string }) {
   );
 }
 
-export default function InvitationHeader({ m, flags, template, primary, accent, guestName, invitationText }: {
+export default function InvitationHeader({ m, flags, template, primary, accent, guestName, invitationText, past = false }: {
   m: Marriage;
   flags: Flags;
   template: string;
@@ -42,6 +42,7 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
   accent: string;
   guestName?: string;
   invitationText?: string | null;
+  past?: boolean; // mariage passé : « Le mariage a eu lieu le… » au lieu de « Enregistrez la date »
 }) {
   const { t, lang } = useI18n();
   const decor: Decor = isAfricanTemplate(template) ? template : 'classic';
@@ -75,7 +76,7 @@ export default function InvitationHeader({ m, flags, template, primary, accent, 
         >
           <span aria-hidden className="pointer-events-none absolute inset-[5px] rounded-[1rem] border opacity-30" style={{ borderColor: decor === 'village' ? '#f6e7cf' : hl }} />
           <p className="eyebrow mb-1.5" style={decor === 'village' ? { color: '#f3c98f' } : african ? { color: hl } : undefined}>
-            {summary.several ? t('Enregistrez les dates') : t('Enregistrez la date')}
+            {past ? (summary.several ? t('Le mariage a eu lieu') : t('Le mariage a eu lieu le')) : summary.several ? t('Enregistrez les dates') : t('Enregistrez la date')}
           </p>
           <h3 className="font-display text-[1.4rem] leading-tight text-balance">{summary.label}</h3>
           {(days !== null || events.length > 1) && (

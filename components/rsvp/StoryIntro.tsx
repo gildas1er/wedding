@@ -168,7 +168,7 @@ export default function StoryIntro({ m, flags, infos, guestName, canRespond, clo
 
               {slide.id === 'date' && wedding && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center px-8 text-center" style={{ background: 'radial-gradient(90% 65% at 50% 32%, var(--color-rose-500), var(--color-rose-900) 78%)' }}>
-                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.32em] text-amber-200">Save the date</motion.p>
+                  <motion.p {...rise(0)} className="text-[11px] font-semibold uppercase tracking-[0.32em] text-amber-200">{closed ? t('Le mariage a eu lieu le') : 'Save the date'}</motion.p>
                   <motion.p {...rise(1)} className="mt-4 font-display text-[clamp(3.6rem,19vw,5.4rem)] leading-none tabular-nums">
                     {wedding.slice(8, 10)}.{wedding.slice(5, 7)}.{wedding.slice(2, 4)}
                   </motion.p>

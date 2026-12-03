@@ -563,6 +563,7 @@ function RSVPContent() {
             accent={resolveAccent(m.primary_color, m.accent_color)}
             guestName={shownGuestName || undefined}
             invitationText={localizedInvitationText(m.invitation_text, m.content_en, lang)}
+            past={closed}
           />
 
           {/* TENUE ET PAGNE DE LA CÉRÉMONIE (migration 37) */}

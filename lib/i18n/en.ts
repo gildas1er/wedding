@@ -144,6 +144,7 @@ export const EN: Record<string, string> = {
   "Le mariage a eu lieu : les réponses sont closes.": "The wedding has taken place: replies are closed.",
   "Le mariage a eu lieu : l’envoi de photos est terminé.": "The wedding has taken place: photo uploads are closed.",
   "Le mariage a eu lieu et l’espace des mariés a été fermé. Merci d’avoir partagé ce moment avec eux.": "The wedding has taken place and the couple’s space has been closed. Thank you for sharing this moment with them.",
+  "Le mariage a eu lieu le": "The wedding took place on",
   "Le mariage a eu lieu. Merci pour tous les souvenirs partagés !": "The wedding has taken place. Thank you for all the memories you shared!",
   "Le mariage a eu lieu. Merci pour tous vos mots doux, les mariés les gardent précieusement.": "The wedding has taken place. Thank you for all your kind words, the couple will treasure them.",
   "Le pagne de la cérémonie": "The ceremony fabric",
