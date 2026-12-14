@@ -47,14 +47,16 @@ async function captchaValid(token: string | undefined, ip: string) {
 }
 
 // Même règle que la page : le mariage est prévu au moins un mois plus tard
+// Toute date à partir d'aujourd'hui est acceptée (plus de délai minimum avant le mariage) ; une date passée est refusée.
+// Un jour de marge : « aujourd'hui » chez la personne peut déjà être demain pour le serveur (UTC).
 function weddingDateOk(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const d = new Date(`${value}T00:00:00`);
+  const d = new Date(`${value}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return false;
-  const min = new Date();
-  min.setMonth(min.getMonth() + 1);
-  min.setHours(0, 0, 0, 0);
-  return d >= min;
+  const yesterday = new Date();
+  yesterday.setUTCHours(0, 0, 0, 0);
+  yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+  return d >= yesterday;
 }
 
 export async function POST(request: Request) {
@@ -71,7 +73,7 @@ export async function POST(request: Request) {
   if (!phone) return fail('Ce numéro de téléphone n’est pas valide pour le pays choisi.');
   if (!fullName || !partnerName) return fail('Indiquez les deux prénoms.');
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return fail('Le format de l’adresse e-mail est invalide.');
-  if (!weddingDateOk(weddingDate)) return fail('Le mariage doit être prévu au moins 1 mois à l’avance.');
+  if (!weddingDateOk(weddingDate)) return fail('La date du mariage est déjà passée.');
   if (!ROLES.includes(body.role ?? '')) return fail('Indiquez qui vous êtes (le marié, la mariée ou le PCO).');
   if (!passwordOk(password)) return fail('Le mot de passe ne respecte pas toutes les règles.');
   if (body.termsAccepted !== true) return fail('Acceptez les conditions pour créer votre compte.');
