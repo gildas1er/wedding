@@ -82,18 +82,14 @@ export default function RegisterPage() {
     setPhoneError(cleanVal.length > 0 && cleanVal.length !== 10 ? "Le numéro doit comporter 10 chiffres" : "");
   };
 
+  // Toute date à partir d'aujourd'hui est acceptée (plus de délai minimum avant le mariage).
+  // Seule une date passée est refusée : l'espace serait aussitôt en mode souvenir, réponses closes.
   const validateDate = (val: string) => {
     setWeddingDate(val);
-    if (!val) return;
-    const selectedDate = new Date(val);
-    const today = new Date();
-    const minDate = new Date();
-    minDate.setMonth(today.getMonth() + 1);
-    if (selectedDate < minDate) {
-      setDateError("Le mariage doit être prévu au moins 1 mois à l'avance");
-    } else {
-      setDateError("");
-    }
+    if (!val) return setDateError("");
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    setDateError(val < today ? 'Cette date est déjà passée' : '');
   };
 
   const translateError = (msg: string) => {
@@ -371,7 +367,7 @@ export default function RegisterPage() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-[11px] font-black uppercase tracking-widest text-slate-500 mb-2 ml-1 flex justify-between">
-                  Date du mariage {dateError && <span className="text-[9px] text-red-500 normal-case text-right leading-tight">Minimum +1 mois</span>}
+                  Date du mariage {dateError && <span className="text-[9px] text-red-500 normal-case text-right leading-tight">{dateError}</span>}
                 </label>
                 <div className="relative">
                   <Calendar className={`absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 ${dateError ? 'text-red-400' : 'text-slate-400'}`} />
