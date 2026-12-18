@@ -16,6 +16,18 @@ export function paymentsConfigured() {
   return Boolean(process.env.SASPAY_SECRET_KEY && process.env.SASPAY_WEBHOOK_SECRET && process.env.SUPABASE_SERVICE_ROLE_KEY);
 }
 
+// Interrupteur de l'administration (migration 40, table app_settings, clé « online_payment »).
+// Par sécurité, le paiement en ligne est coupé si le réglage est absent ou illisible.
+export type OnlinePaymentSwitch = { enabled: boolean; available: boolean; updatedAt: string | null; updatedBy: string | null };
+export async function onlinePaymentSwitch(): Promise<OnlinePaymentSwitch> {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { enabled: false, available: false, updatedAt: null, updatedBy: null };
+  const { data, error } = await serviceSupabase().from('app_settings')
+    .select('value, updated_at, updated_by').eq('key', 'online_payment').maybeSingle();
+  if (error) return { enabled: false, available: false, updatedAt: null, updatedBy: null };
+  const value = data?.value as { enabled?: unknown } | null;
+  return { enabled: value?.enabled === true, available: true, updatedAt: data?.updated_at ?? null, updatedBy: data?.updated_by ?? null };
+}
+
 // Mode test : l'adresse de l'API (et non la clé) décide de l'environnement, d'après la documentation SasPay
 export const saspayEnvironment = () => (/sandbox/i.test(API_BASE) ? 'sandbox' : 'live');
 

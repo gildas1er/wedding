@@ -10,7 +10,7 @@ import { ArrowRight, Check, CreditCard, Crown, Loader2, MessageCircle, Sparkles,
 import { LAUNCH_OFFER, launchDiscount } from '../../lib/launch-offer';
 import { useLaunchOffer } from '../promo/LaunchOffer';
 import {
-  FREE_GUEST_LIMIT, ONLINE_PAYMENT_ENABLED, PREMIUM_ACCESS_MONTHS_AFTER_WEDDING, PREMIUM_CONTACT, TIERS,
+  FREE_GUEST_LIMIT, PREMIUM_ACCESS_MONTHS_AFTER_WEDDING, PREMIUM_CONTACT, TIERS,
   formatXof, recommendedTier, tierById, tierWhatsappLink, upgradePrice,
 } from '../../lib/plan';
 
@@ -195,7 +195,7 @@ export default function PricingModal({ onClose, reason = 'discover', persons = 0
           J&apos;ai un code promo ou de parrainage
         </Link>
         <p className="mt-1 text-center text-xs text-slate-500">
-          {online.enabled || ONLINE_PAYMENT_ENABLED ? 'Wave, Orange Money, MTN, Moov ou carte bancaire · palier activé automatiquement' : `Activation par appel ou WhatsApp au ${PREMIUM_CONTACT.display}`}
+          {online.enabled ? 'Wave, Orange Money, MTN, Moov ou carte bancaire · palier activé automatiquement' : `Activation par appel ou WhatsApp au ${PREMIUM_CONTACT.display}`}
         </p>
       </motion.div>
     </motion.div>

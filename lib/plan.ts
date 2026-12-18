@@ -19,9 +19,9 @@ export const CUSTOM_TIER = { id: 'sur_mesure', label: 'Sur mesure', min: 301 } a
 export const PREMIUM_PRICE_XOF = TIERS[0].price;
 export const PREMIUM_ACCESS_MONTHS_AFTER_WEDDING = 1;
 
-// Textes publics (conditions, confidentialité, fenêtre des tarifs) : passer à true quand le paiement en ligne SasPay
-// est ouvert à tous (adresse réelle dans SASPAY_API_URL). Le bouton « Payer maintenant » dépend, lui, de la configuration
-// du serveur (voir app/api/premium/checkout) et reste réservé aux administrateurs en mode test.
+// Textes légaux (conditions, confidentialité) : mentionnent le paiement en ligne SasPay quand true.
+// Le bouton « Payer maintenant » ne dépend pas de cette constante : il suit l'interrupteur de l'administration
+// (onglet Paiements, migration 40) et la configuration du serveur (voir app/api/premium/checkout).
 export const ONLINE_PAYMENT_ENABLED = true;
 
 // Contact pour activer le Premium (appel ou WhatsApp)

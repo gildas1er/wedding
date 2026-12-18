@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../../utils/supabase/server';
-import { createCheckout, paymentsConfigured, priceFor, saspayEnvironment, serviceSupabase } from '../../../../lib/premium-server';
+import { createCheckout, onlinePaymentSwitch, paymentsConfigured, priceFor, saspayEnvironment, serviceSupabase } from '../../../../lib/premium-server';
 import { hasAdminFlag } from '../../../../lib/admin-server';
 import { TIERS, type TierId } from '../../../../lib/plan';
 import { getSiteUrl } from '../../../../lib/og';
@@ -9,6 +9,8 @@ import { contactEmail, loginPhone } from '../../../../lib/phone-auth';
 import type { AppliedCode } from '../../../../lib/promo';
 
 // Paiement en ligne des paliers (SasPay).
+// Interrupteur dans l'administration (onglet Paiements, migration 40) : désactivé, le bouton « Payer » disparaît
+// et toute nouvelle page de paiement est refusée. Les paiements déjà commencés restent confirmés (retour et notifications).
 // En mode test (adresse « sandbox »), seuls les administrateurs et les comptes de test listés dans
 // SASPAY_TEST_EMAILS (Vercel, adresses séparées par des virgules) voient et utilisent le paiement en ligne :
 // les faux numéros de test ne doivent pas permettre à un couple d'obtenir un palier gratuitement.
@@ -18,7 +20,7 @@ async function context() {
   const { data: { user } } = await supabase.auth.getUser();
   const test = saspayEnvironment() === 'sandbox';
   const tester = hasAdminFlag(user) || (Boolean(user?.email) && testEmails().includes(user!.email!.toLowerCase()));
-  const enabled = paymentsConfigured() && Boolean(user) && (!test || tester);
+  const enabled = paymentsConfigured() && Boolean(user) && (!test || tester) && (await onlinePaymentSwitch()).enabled;
   return { supabase, user, test, enabled };
 }
 
