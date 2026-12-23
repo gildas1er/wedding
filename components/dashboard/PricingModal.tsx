@@ -8,7 +8,7 @@ import Link from 'next/link';
 import { motion } from 'framer-motion';
 import { ArrowRight, Check, CreditCard, Crown, Loader2, MessageCircle, Sparkles, X } from 'lucide-react';
 import { LAUNCH_OFFER, launchDiscount } from '../../lib/launch-offer';
-import { useLaunchOffer } from '../promo/LaunchOffer';
+import { useLaunchOfferState } from '../promo/LaunchOffer';
 import {
   FREE_GUEST_LIMIT, PREMIUM_ACCESS_MONTHS_AFTER_WEDDING, PREMIUM_CONTACT, TIERS,
   formatXof, recommendedTier, tierById, tierWhatsappLink, upgradePrice,
@@ -30,7 +30,8 @@ const formatF = (n: number) => `${new Intl.NumberFormat('fr-FR').format(n)} F`;
 
 export default function PricingModal({ onClose, reason = 'discover', persons = 0, currentTier = null, marriageId = null, couple = '', allowLaunch = false }: Props) {
   const current = tierById(currentTier);
-  const launch = useLaunchOffer() && allowLaunch;
+  const launchOffer = useLaunchOfferState();
+  const launch = launchOffer.active && allowLaunch;
   // Palier conseillé : celui qui accueille la liste actuelle plus au moins une personne
   const need = reason === 'limit' ? persons + 1 : Math.max(persons, 1);
   const advised = recommendedTier(Math.max(need, (current?.max ?? 0) + 1));
@@ -87,7 +88,7 @@ export default function PricingModal({ onClose, reason = 'discover', persons = 0
         )}
 
         {launch && !current && (
-          <p className="mt-4 rounded-xl bg-ink px-3 py-2 text-xs text-white"><strong className="text-amber-300">Offre de lancement : -{LAUNCH_OFFER.percent} %</strong> sur votre première formule jusqu&apos;au {LAUNCH_OFFER.endLabel}, déjà déduits ci-dessous.</p>
+          <p className="mt-4 rounded-xl bg-ink px-3 py-2 text-xs text-white"><strong className="text-amber-300">Offre de lancement : -{LAUNCH_OFFER.percent} %</strong> sur votre première formule{launchOffer.until}, déjà déduits ci-dessous.</p>
         )}
         <ul className="mt-5 space-y-2" aria-label="Paliers">
           {TIERS.map((t) => {

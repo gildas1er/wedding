@@ -20,7 +20,7 @@ import { FINAL_REMINDER_DAYS, SOON_DAYS, SOUVENIR_ALLOWED_PATHS, formatLongDate,
 import { guideHref } from '../../lib/guide';
 import { REFERRAL_STORAGE_KEY } from '../../lib/promo';
 import { LAUNCH_OFFER, isFirstPurchase } from '../../lib/launch-offer';
-import { useLaunchOffer } from '../promo/LaunchOffer';
+import { useLaunchOfferState } from '../promo/LaunchOffer';
 import { getSessionUser, loadMarriage } from '../../lib/current-marriage';
 
 type NavItem = { href: string; label: string; icon: LucideIcon };
@@ -479,7 +479,8 @@ function TierGaugeCard({ tierId, limit, used, onUpgrade, onNavigate }: {
 function GuestAllowanceCard({ used, byPersons, firstPurchase, onUpgrade, onNavigate }: {
   used: number | null; byPersons: boolean; firstPurchase: boolean; onUpgrade: () => void; onNavigate?: () => void;
 }) {
-  const launch = useLaunchOffer() && firstPurchase;
+  const launchOffer = useLaunchOfferState();
+  const launch = launchOffer.active && firstPurchase;
   const limit = FREE_GUEST_LIMIT;
   const n = used ?? 0;
   const pct = Math.min(100, Math.round((n / limit) * 100));
@@ -507,7 +508,7 @@ function GuestAllowanceCard({ used, byPersons, firstPurchase, onUpgrade, onNavig
         </div>
         <p className="mt-1 flex justify-between gap-2 text-[11px] text-white/65">
           <span>{used === null ? '…' : n} / {limit} {unit}</span>
-          <span>{launch && (stage === 'almost' || stage === 'full') ? `-${LAUNCH_OFFER.percent} % jusqu'au ${LAUNCH_OFFER.shortEnd.replace('décembre', 'déc.')}` : byPersons ? 'offerts' : 'offertes'}</span>
+          <span>{launch && (stage === 'almost' || stage === 'full') ? `-${LAUNCH_OFFER.percent} %${launchOffer.untilShort}` : byPersons ? 'offerts' : 'offertes'}</span>
         </p>
         {stage === 'start'
           ? <Link href="/dashboard/invite" onClick={onNavigate} className={button}>{action}</Link>

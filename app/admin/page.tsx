@@ -18,6 +18,7 @@ import PromosPanel, { type AdminPromo, type AdminReferral } from '../../componen
 import AdminMfa from '../../components/admin/AdminMfa';
 import DemosPanel from '../../components/admin/DemosPanel';
 import PaymentSwitch from '../../components/admin/PaymentSwitch';
+import LaunchOfferSwitch from '../../components/admin/LaunchOfferSwitch';
 import AccountsPanel, { type AdminAccount } from '../../components/admin/AccountsPanel';
 
 type Payment = { id: string; created_at: string; completed_at: string | null; marriage_id: string; couple: string | null; amount: number; status: string; provider: string; note: string | null; fee?: number | null; method?: string | null; environment?: string | null };
@@ -26,7 +27,7 @@ type Data = { generatedAt: string; couples: AdminCouple[]; payments: Payment[]; 
 type Tab = 'overview' | 'couples' | 'accounts' | 'promos' | 'payments' | 'demos' | 'journal';
 
 const ACTION_LABELS: Record<string, string> = {
-  palier: 'Palier activé', paiement_en_ligne_active: 'Paiement en ligne réactivé', paiement_en_ligne_desactive: 'Paiement en ligne désactivé', gratuit: 'Retour au gratuit', prolongation: 'Prolongation', paiement: 'Paiement enregistré',
+  palier: 'Palier activé', paiement_en_ligne_active: 'Paiement en ligne réactivé', paiement_en_ligne_desactive: 'Paiement en ligne désactivé', offre_lancement_activee: 'Offre de lancement activée', offre_lancement_desactivee: 'Offre de lancement désactivée', gratuit: 'Retour au gratuit', prolongation: 'Prolongation', paiement: 'Paiement enregistré',
   desactivation: 'Compte désactivé', reactivation: 'Compte réactivé', suppression: 'Couple supprimé',
   mot_de_passe: 'Mot de passe provisoire créé', paiement_supprime: 'Paiement supprimé', paiement_en_ligne: 'Paiement en ligne (palier activé)',
   recompense: 'Récompense de parrainage versée', code_promo: 'Code promo enregistré', code_active: 'Code promo activé',
@@ -364,6 +365,7 @@ function AdminContent() {
           <AccountsPanel accounts={data?.accounts ?? []} strayProfiles={data?.strayProfiles ?? []} ready={data?.accountsReady !== false} onAction={actAccount} />
         )}
 
+        {tab === 'promos' && <LaunchOfferSwitch />}
         {tab === 'promos' && (
           <PromosPanel promos={data?.promos ?? []} referrals={data?.referrals ?? []} ready={Boolean(data?.promosReady)} generatedAt={data?.generatedAt ?? ''} onSave={savePromo} onOpen={setOpenId} />
         )}

@@ -7,7 +7,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { createClient } from '@supabase/supabase-js';
 import { PREMIUM_ACCESS_MONTHS_AFTER_WEDDING, TIERS, tierById, upgradePrice, isPremium, type TierId } from './plan';
-import { bestReduction, isFirstPurchase, launchOfferActive } from './launch-offer';
+import { bestReduction, isFirstPurchase } from './launch-offer';
 import { activeCode, type AppliedCode } from './promo';
 
 const API_BASE = (process.env.SASPAY_API_URL || 'https://api.saspay.me/api/v1').replace(/\/+$/, '');
@@ -59,7 +59,8 @@ async function saspay<T>(path: string, init?: { method?: 'GET' | 'POST'; body?: 
 type MarriageForPrice = { plan?: string | null; premium_until?: string | null; tier?: string | null; guest_limit?: number | null };
 
 // Prix à payer pour un palier, recalculé ici (jamais repris du navigateur)
-export function priceFor(m: MarriageForPrice, target: TierId, code: AppliedCode | null) {
+// launchOn : offre de lancement en cours (réglage de l'administration, voir getLaunchOffer)
+export function priceFor(m: MarriageForPrice, target: TierId, code: AppliedCode | null, launchOn: boolean) {
   const t = tierById(target);
   if (!t) return { error: 'Palier inconnu.' } as const;
   const premium = isPremium(m);
@@ -68,7 +69,7 @@ export function priceFor(m: MarriageForPrice, target: TierId, code: AppliedCode 
   if (premium && !current) return { error: 'Votre formule actuelle ne se paie pas en ligne : contactez-nous.' } as const;
   if (current && t.max <= current.max) return { error: 'Choisissez un palier supérieur au vôtre.' } as const;
   const base = current ? upgradePrice(current.id, t.id) : t.price;
-  const launch = launchOfferActive() && isFirstPurchase(m);
+  const launch = launchOn && isFirstPurchase(m);
   const best = bestReduction(base, { launch, code: activeCode(code) });
   const amount = base - (best?.discount ?? 0);
   if (amount <= 0) return { error: 'Ce palier ne se paie pas en ligne : contactez-nous.' } as const;

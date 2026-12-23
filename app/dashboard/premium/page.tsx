@@ -13,7 +13,7 @@ import {
 } from '../../../lib/plan';
 import { activeCode, type AppliedCode } from '../../../lib/promo';
 import { LAUNCH_OFFER, bestReduction, isFirstPurchase } from '../../../lib/launch-offer';
-import { LaunchRibbon, useLaunchOffer } from '../../../components/promo/LaunchOffer';
+import { LaunchRibbon, useLaunchOfferState } from '../../../components/promo/LaunchOffer';
 import PromoCodeCard from '../../../components/dashboard/PromoCodeCard';
 import ReferralCard, { type Referrals } from '../../../components/dashboard/ReferralCard';
 import { getSessionUser, loadMarriage } from '../../../lib/current-marriage';
@@ -48,7 +48,8 @@ function PremiumContent() {
   const [applied, setApplied] = useState<AppliedCode | null>(null);
   const [referrals, setReferrals] = useState<Referrals | null>(null);
   const [codesReady, setCodesReady] = useState(false);
-  const launchActive = useLaunchOffer();
+  const launchOffer = useLaunchOfferState();
+  const launchActive = launchOffer.active;
   // Paiement en ligne (SasPay) : proposé seulement si le serveur est configuré (en mode test : administrateurs)
   const [online, setOnline] = useState<{ enabled: boolean; test: boolean }>({ enabled: false, test: false });
   const [paying, setPaying] = useState<string | null>(null);
@@ -264,7 +265,7 @@ function PremiumContent() {
                 </a>
               </article>
             </div>
-            {launch && <p className="mt-3 text-center text-xs text-slate-500">Offre de lancement : -{LAUNCH_OFFER.percent} % sur votre première formule activée au plus tard le {LAUNCH_OFFER.endLabel}. Non cumulable avec un code promo ou de parrainage (la réduction la plus avantageuse s&apos;applique).</p>}
+            {launch && <p className="mt-3 text-center text-xs text-slate-500">Offre de lancement : -{LAUNCH_OFFER.percent} % sur votre première formule{launchOffer.end ? ` activée au plus tard le ${launchOffer.end}` : ''}. Non cumulable avec un code promo ou de parrainage (la réduction la plus avantageuse s&apos;applique).</p>}
           </section>
         )}
 

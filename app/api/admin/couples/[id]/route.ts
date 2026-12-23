@@ -6,6 +6,7 @@ import { TIERS, tierById } from '../../../../../lib/plan';
 import { EXTENSION_MONTHS, spaceLifecycle } from '../../../../../lib/lifecycle';
 import { crossSiteRefusal, isSameOrigin } from '../../../../../lib/same-origin';
 import { LAUNCH_OFFER, isFirstPurchase, launchOfferActive } from '../../../../../lib/launch-offer';
+import { getLaunchOffer } from '../../../../../lib/launch-offer-server';
 
 type Body = {
   action: 'tier' | 'free' | 'extend' | 'payment' | 'disable' | 'enable' | 'delete' | 'referral_paid' | 'temp_password';
@@ -61,7 +62,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
         if (custom && (!limit || limit <= TIERS.at(-1)!.max)) return NextResponse.json({ error: `Indiquez une limite de plus de ${TIERS.at(-1)!.max} invités.` }, { status: 400 });
         const until = new Date(Math.max(addMonths(wedding, 1).getTime(), addMonths(new Date(), 1).getTime()));
         // Offre de lancement : vérifiée ici à la date d'activation (première formule, palier Intime à Royal)
-        const launch = Boolean(body.launch && t && launchOfferActive() && isFirstPurchase(m));
+        const launch = Boolean(body.launch && t && isFirstPurchase(m) && launchOfferActive(await getLaunchOffer()));
         // Code saisi par le couple : consommé avec ce paiement, jamais en plus de l'offre de lancement
         const code = !launch && body.useCode && m.applied_code && !m.applied_code_used_at ? String(m.applied_code) : null;
         const { error } = await db.from('marriages').update({

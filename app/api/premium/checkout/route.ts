@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '../../../../utils/supabase/server';
+import { getLaunchOffer } from '../../../../lib/launch-offer-server';
+import { launchOfferActive } from '../../../../lib/launch-offer';
 import { createCheckout, onlinePaymentSwitch, paymentsConfigured, priceFor, saspayEnvironment, serviceSupabase } from '../../../../lib/premium-server';
 import { hasAdminFlag } from '../../../../lib/admin-server';
 import { TIERS, type TierId } from '../../../../lib/plan';
@@ -48,7 +50,7 @@ export async function POST(request: Request) {
 
   // Code promo ou de parrainage saisi par le couple (absent sans la migration 19)
   const { data: code } = await supabase.rpc('my_code');
-  const price = priceFor(marriage, target, (code as AppliedCode | null) ?? null);
+  const price = priceFor(marriage, target, (code as AppliedCode | null) ?? null, launchOfferActive(await getLaunchOffer()));
   if ('error' in price) return NextResponse.json({ error: price.error }, { status: 400 });
 
   const email = contactEmail(user);

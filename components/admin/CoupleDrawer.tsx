@@ -11,7 +11,8 @@ import { TIERS, formatXof, tierById, upgradePrice } from '../../lib/plan';
 import { EXTENSION_MONTHS, EXTENSION_PRICE_XOF } from '../../lib/lifecycle';
 import { useConfirm } from '../ui/ConfirmDialog';
 import { REFERRAL_REWARD_XOF, describeDiscount, discountFor, type AppliedCode } from '../../lib/promo';
-import { LAUNCH_OFFER, bestReduction, launchDiscount, launchOfferActive } from '../../lib/launch-offer';
+import { LAUNCH_OFFER, bestReduction, launchDiscount } from '../../lib/launch-offer';
+import { useLaunchOfferState } from '../promo/LaunchOffer';
 
 export type AdminCouple = {
   id: string; ref: string; userId: string | null; couple: string; email: string | null; phone: string | null; loginPhone?: string | null; provider: string | null;
@@ -51,7 +52,9 @@ export default function CoupleDrawer({ couple: c, onClose, onAction }: {
   // Code saisi par le couple, encore utilisable : déduit du montant proposé (décochable)
   const usableCode = c.code && c.code.valid && !c.code.used ? c.code : null;
   // Offre de lancement : première formule activée aujourd'hui (date d'activation), non cumulable avec un code
-  const launchNow = launchOfferActive() && !c.premium && !c.tier;
+  const launchOffer = useLaunchOfferState();
+  const launchOn = launchOffer.active;
+  const launchNow = launchOn && !c.premium && !c.tier;
   const baseFor = (id: string) => (tierById(id) ? upgradePrice(currentTier, id as never) : 0);
   const bestFor = (id: string) => (tierById(id) ? bestReduction(baseFor(id), { launch: launchNow, code: usableCode }) : null);
   const [useCode, setUseCode] = useState(bestFor(nextTier.id)?.kind === 'code');
@@ -209,10 +212,10 @@ export default function CoupleDrawer({ couple: c, onClose, onAction }: {
             {launchNow && tierById(tier) && (
               <label className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
                 <input type="checkbox" checked={useLaunch} onChange={(e) => { const on = e.target.checked; setUseLaunch(on); if (on) setUseCode(false); setAmount(priceFor(tier, on ? false : useCode, on)); }} className="mt-0.5 h-4 w-4 accent-emerald-600" />
-                <span>Offre de lancement -{LAUNCH_OFFER.percent} % : <strong>-{formatXof(launchDiscount(baseFor(tier)))}</strong> (première formule, jusqu&apos;au {LAUNCH_OFFER.endLabel}).</span>
+                <span>Offre de lancement -{LAUNCH_OFFER.percent} % : <strong>-{formatXof(launchDiscount(baseFor(tier)))}</strong> (première formule{launchOffer.until}).</span>
               </label>
             )}
-            {currentTier && tierById(tier) && launchOfferActive() && <p className="mt-2 text-xs text-rose-700">Montée de palier : l&apos;offre de lancement ne s&apos;applique pas.</p>}
+            {currentTier && tierById(tier) && launchOn && <p className="mt-2 text-xs text-rose-700">Montée de palier : l&apos;offre de lancement ne s&apos;applique pas.</p>}
             {usableCode && (
               <label className="mt-3 flex items-start gap-2 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-900 ring-1 ring-emerald-100">
                 <input type="checkbox" checked={useCode} onChange={(e) => { const on = e.target.checked; setUseCode(on); if (on) setUseLaunch(false); setAmount(priceFor(tier, on, on ? false : useLaunch)); }} className="mt-0.5 h-4 w-4 accent-emerald-600" />
